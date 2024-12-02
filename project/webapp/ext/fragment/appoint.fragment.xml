@@ -1,0 +1,36 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:l="sap.ui.layout" xmlns:core="sap.ui.core">
+    <Dialog id="uploadDialogSet" title="Bank Hesap Bilgileri" contentWidth="650px" contentHeight="200px" stretch="false">
+        <content>
+            <VBox class="sapUiMediumMargin">
+                <Label text="Ödeme Paketi:" />
+                <Text text="-" />
+                <HBox width="100%" justifyContent="SpaceBetween" class="sapUiMediumMarginTop">
+                    <VBox width="20%">
+                        <Label text="Banka hesap tanıtıcısı:" />
+                        <Input 
+                            id="bankAccountInput" 
+                            showValueHelp="true" 
+                            valueHelpRequest="onBankAccountValueHelp" 
+                            value="{/selectedBankAccount}" />
+                    </VBox>
+                    <VBox width="20%">
+                        <Label text="Şirket kodu:" />
+                        <Input value="{/companyCode}" />
+                    </VBox>
+                    <VBox width="20%">
+                        <Label text="Hesap tanımı:" />
+                        <Input value="{/accountDescription}" />
+                    </VBox>
+                    <VBox width="20%">
+                        <Label text="Banka kontrol kodu:" />
+                        <Input value="{/bankControlCode}" />
+                    </VBox>
+                </HBox>
+            </VBox>
+        </content>
+        <buttons>
+            <Button text="Kaydet" type="Emphasized" press="onSavePress" />
+            <Button text="İptal" press="onCloseDialog" />
+        </buttons>
+    </Dialog>
+</core:FragmentDefinition>

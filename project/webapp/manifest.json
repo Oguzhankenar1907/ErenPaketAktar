@@ -1,0 +1,238 @@
+{
+    "_version": "1.64.0",
+    "sap.app": {
+        "id": "com.erenho.project",
+        "type": "application",
+        "i18n": "i18n/i18n.properties",
+        "applicationVersion": {
+            "version": "0.0.1"
+        },
+        "title": "{{appTitle}}",
+        "description": "{{appDescription}}",
+        "resources": "resources.json",
+        "sourceTemplate": {
+            "id": "@sap/generator-fiori:lrop",
+            "version": "1.15.3",
+            "toolsId": "31233f7a-6777-4f38-b9a1-806ab1bbf3e6"
+        },
+        "dataSources": {
+            "mainService": {
+                "uri": "/sap/opu/odata/sap/ZFI_PYBATCH_SB/",
+                "type": "OData",
+                "settings": {
+                    "annotations": [
+                        "ZFI_PYBATCH_SB_VAN",
+                        "annotation"
+                    ],
+                    "localUri": "localService/metadata.xml",
+                    "odataVersion": "2.0"
+                }
+            },
+            "ZFI_PYBATCH_SB_VAN": {
+                "uri": "/sap/opu/odata/IWFND/CATALOGSERVICE;v=2/Annotations(TechnicalName='ZFI_PYBATCH_SB_VAN',Version='0001')/$value/",
+                "type": "ODataAnnotation",
+                "settings": {
+                    "localUri": "localService/ZFI_PYBATCH_SB_VAN.xml"
+                }
+            },
+            "annotation": {
+                "type": "ODataAnnotation",
+                "uri": "annotations/annotation.xml",
+                "settings": {
+                    "localUri": "annotations/annotation.xml"
+                }
+            }
+        },
+        "crossNavigation": {
+            "inbounds": {
+                "ZFIO_PAYMENT-Display": {
+                    "semanticObject": "ZFIO_PAYMENT",
+                    "action": "Display",
+                    "title": "{{flpTitle}}",
+                    "signature": {
+                        "parameters": {},
+                        "additionalParameters": "allowed"
+                    }
+                }
+            }
+        }
+    },
+    "sap.ui": {
+        "technology": "UI5",
+        "icons": {
+            "icon": "",
+            "favIcon": "",
+            "phone": "",
+            "phone@2": "",
+            "tablet": "",
+            "tablet@2": ""
+        },
+        "deviceTypes": {
+            "desktop": true,
+            "tablet": true,
+            "phone": true
+        }
+    },
+    "sap.ui5": {
+        "flexEnabled": true,
+        "dependencies": {
+            "minUI5Version": "1.124.10",
+            "libs": {
+                "sap.m": {},
+                "sap.ui.core": {},
+                "sap.ushell": {},
+                "sap.f": {},
+                "sap.ui.comp": {},
+                "sap.ui.generic.app": {},
+                "sap.suite.ui.generic.template": {}
+            }
+        },
+        "contentDensities": {
+            "compact": true,
+            "cozy": true
+        },
+        "models": {
+            "i18n": {
+                "type": "sap.ui.model.resource.ResourceModel",
+                "settings": {
+                    "bundleName": "com.erenho.project.i18n.i18n"
+                }
+            },
+            "mainModel": {
+                "type": "sap.ui.model.json.JSONModel",
+                "settings": {
+                    "defaultBindingMode": "TwoWay"
+                },
+                "preload": false
+            },
+            "": {
+                "dataSource": "mainService",
+                "preload": true,
+                "settings": {
+                    "defaultBindingMode": "TwoWay",
+                    "defaultCountMode": "Inline",
+                    "refreshAfterChange": false,
+                    "metadataUrlParams": {
+                        "sap-value-list": "none"
+                    }
+                }
+            },
+            "@i18n": {
+                "type": "sap.ui.model.resource.ResourceModel",
+                "uri": "i18n/i18n.properties"
+            }
+        },
+        "resources": {
+            "css": []
+        },
+        "routing": {
+            "config": {},
+            "routes": [],
+            "targets": {}
+        },
+        "extends": {
+            "extensions": {
+                "sap.ui.controllerExtensions": {
+                    "sap.suite.ui.generic.template.ListReport.view.ListReport": {
+                        "controllerName": "com.erenho.project.ext.controller.ListReportExt",
+                        "sap.ui.generic.app": {
+                            "Header": {
+                                "EntitySet": "PYMBATCH_Bank",
+                                "Actions": {
+                                    "AppointButton": {
+                                        "id": "onAppointButton",
+                                        "text": "Tayin Et",
+                                        "press": "onAppointButton",
+                                        "requiresSelection": true
+                                    },
+                                    "onDeleteLine": {
+                                        "id": "onDeleteLineButton",
+                                        "text": "SİL",
+                                        "press": "onDeleteLine",
+                                        "requiresSelection": true
+                                }
+                            }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "sap.ui.generic.app": {
+        "_version": "1.3.0",
+        "settings": {
+            "forceGlobalRefresh": false,
+            "objectPageHeaderType": "Dynamic",
+            "considerAnalyticalParameters": true,
+            "showDraftToggle": false
+        },
+        "pages": {
+            "ListReport|PYMBATCH_Bank": {
+                "entitySet": "PYMBATCH_Bank",
+                "component": {
+                    "name": "sap.suite.ui.generic.template.ListReport",
+                    "list": true,
+                    "settings": {
+                        "condensedTableLayout": true,
+                        "smartVariantManagement": true,
+                        "enableTableFilterInPageVariant": true,
+                        "filterSettings": {
+                            "dateSettings": {
+                                "useDateRange": true,
+                                "multiSelect": true
+                            },
+                            "multiSelect": true,
+                            "selectAll": true
+                        },
+                        "tableSettings": {
+                            "type": "ResponsiveTable",
+                            "multiSelect": true
+                        },
+                        "quickVariantSelectionX": {
+                            "variants": {
+                                "0": {
+                                    "key": "tab0",
+                                    "annotationPath": "com.sap.vocabularies.UI.v1.SelectionPresentationVariant#LineQualifier",
+                                    "entitySet": "PYMBATCH_Bank"
+                                },
+                                "1": {
+                                    "key": "tab2",
+                                    "annotationPath": "com.sap.vocabularies.UI.v1.SelectionPresentationVariant#LineQualifier2",
+                                    "entitySet": "Item"
+                                }
+                            }
+                        }
+                    }
+                },
+                "pages": {
+                    "ObjectPage|PYMBATCH_Bank": {
+                        "entitySet": "PYMBATCH_Bank",
+                        "defaultLayoutTypeIfExternalNavigation": "MidColumnFullScreen",
+                        "component": {
+                            "name": "sap.suite.ui.generic.template.ObjectPage"
+                        },
+                        "pages": {
+                            "ObjectPage|to_Line": {
+                                "navigationProperty": "to_Line",
+                                "entitySet": "PYMBATCH_Line",
+                                "defaultLayoutTypeIfExternalNavigation": "MidColumnFullScreen",
+                                "component": {
+                                    "name": "sap.suite.ui.generic.template.ObjectPage"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "sap.fiori": {
+        "registrationIds": [],
+        "archeType": "transactional"
+    },
+    "sap.cloud": {
+        "public": true,
+        "service": "comerenhoproject"
+    }
+}
