@@ -1,0 +1,76 @@
+<core:FragmentDefinition 
+    xmlns="sap.m" 
+    xmlns:smartfilterbar="sap.ui.comp.smartfilterbar" 
+    xmlns:core="sap.ui.core">
+
+    <smartfilterbar:ControlConfiguration 
+        key="Paymentorder" 
+        visibleInAdvancedArea="true" 
+        label="Ödeme Talebi" 
+        groupId="_BASIC">
+        <smartfilterbar:customControl>
+            <Input id="paymentOrderInput" type="Number" />
+        </smartfilterbar:customControl>
+    </smartfilterbar:ControlConfiguration>
+
+    <smartfilterbar:ControlConfiguration 
+        key="Paymentline" 
+        visibleInAdvancedArea="true" 
+        label="Ödeme Talebi Kalemi" 
+        groupId="_BASIC">
+        <smartfilterbar:customControl>
+            <Input id="paymentLineInput" />
+        </smartfilterbar:customControl>
+    </smartfilterbar:ControlConfiguration>
+
+    <smartfilterbar:ControlConfiguration 
+        key="Payercompany" 
+        visibleInAdvancedArea="true" 
+        label="Ödeyen Firma" 
+        groupId="_BASIC">
+        <smartfilterbar:customControl>
+            <Input id="payerCompanyInput" />
+        </smartfilterbar:customControl>
+    </smartfilterbar:ControlConfiguration>
+
+        
+    <smartfilterbar:ControlConfiguration 
+        key="PayerCompanyName" 
+        visibleInAdvancedArea="true" 
+        label="Ödeyen Firma Adı" 
+        groupId="_BASIC">
+        <smartfilterbar:customControl>
+            <Input id="payerCompanyNameInput" />
+        </smartfilterbar:customControl>
+    </smartfilterbar:ControlConfiguration>
+
+   <smartfilterbar:ControlConfiguration key="Paymentdate" visibleInAdvancedArea="true" label="Ödeme Tarihi" groupId="_BASIC">
+        <smartfilterbar:customControl>
+            <DatePicker 
+                id="paymentDatePicker" 
+                displayFormat="dd.MM.yyyy" 
+                valueFormat="yyyy-MM-dd"/>
+        </smartfilterbar:customControl>
+    </smartfilterbar:ControlConfiguration>
+
+    <smartfilterbar:ControlConfiguration key="Currency" visibleInAdvancedArea="true" label="Para Birimi" groupId="_BASIC">
+        <smartfilterbar:customControl>
+            <Input id="currencyInput" />
+        </smartfilterbar:customControl>
+    </smartfilterbar:ControlConfiguration>
+
+    <smartfilterbar:ControlConfiguration 
+        key="PaymentGroup" 
+        visibleInAdvancedArea="true" 
+        label="Ödeme Grubu" 
+        groupId="_BASIC">
+        <smartfilterbar:customControl>
+            <Input 
+                id="paymentGroupInput" 
+                showValueHelp="true" 
+                valueHelpRequest=".onValueHelpPaymentGroup" 
+                ariaLabelledBy="paymentGroupInput" />
+        </smartfilterbar:customControl>
+    </smartfilterbar:ControlConfiguration>
+
+</core:FragmentDefinition>

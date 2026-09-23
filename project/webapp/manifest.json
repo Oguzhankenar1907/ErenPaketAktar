@@ -134,7 +134,7 @@
             "extensions": {
                 "sap.ui.controllerExtensions": {
                     "sap.suite.ui.generic.template.ListReport.view.ListReport": {
-                        "controllerName": "com.erenho.project.ext.controller.ListReportExt",
+                        "controllerName": "com.erenho.project.ext.controller.Appoint",
                         "sap.ui.generic.app": {
                             "Header": {
                                 "EntitySet": "PYMBATCH_Bank",
@@ -145,14 +145,53 @@
                                         "press": "onAppointButton",
                                         "requiresSelection": true
                                     },
-                                    "onDeleteLine": {
-                                        "id": "onDeleteLineButton",
-                                        "text": "SİL",
-                                        "press": "onDeleteLine",
+                                    "DeleteButton": {
+                                        "id": "onDeleteButton",
+                                        "text": "Sil",
+                                        "press": "onDeleteButton",
                                         "requiresSelection": true
+                                    },
+                                    "TopluEtkinlestirButton": {
+                                        "id": "onTopluEtkinlestirButton",
+                                        "text": "Toplu Etkinleştir WZ",
+                                        "press": "onTopluEtkinlestir",
+                                        "requiresSelection": true
+                                    }
                                 }
                             }
+                        }
+                    },
+                    "sap.suite.ui.generic.template.ObjectPage.view.Details": {
+                        "controllerName": "com.erenho.project.ext.controller.ObjectPageExt",
+                        "sap.ui.generic.app": {
+                            "PYMBATCH_Bank": {
+                                "EntitySet": "PYMBATCH_Bank",
+                                "Header": {
+                                    "Actions": {
+                                        "EtkinlestirButton": {
+                                            "id": "onEtkinlestirButton",
+                                            "text": "Etkinleştir WZ",
+                                            "press": "onEtkinlestir",
+                                            "applicablePath": "active_ac"
+                                        },
+                                        "EtkinlikKaldirButton": {
+                                            "id": "onEtkinlikKaldirButton",
+                                            "text": "Etkinliği Kaldır WZ",
+                                            "press": "onEtkinlikKaldir",
+                                            "applicablePath": "unActive_ac"
+                                        }
+                                    }
+                                }
                             }
+                        }
+                    }
+                },
+                "sap.ui.viewExtensions": {
+                    "sap.suite.ui.generic.template.ListReport.view.ListReport": {
+                        "SmartFilterBarControlConfigurationExtension|PYMBATCH_Bank": {
+                            "className": "sap.ui.core.Fragment",
+                            "fragmentName": "com.erenho.project.ext.fragment.CustomFilters",
+                            "type": "XML"
                         }
                     }
                 }
@@ -187,18 +226,20 @@
                         },
                         "tableSettings": {
                             "type": "ResponsiveTable",
-                            "multiSelect": true
+                            "multiSelect": true,
+                            "selectAll": true
                         },
                         "quickVariantSelectionX": {
+                            "enableAutoBinding": true,
                             "variants": {
                                 "0": {
                                     "key": "tab0",
-                                    "annotationPath": "com.sap.vocabularies.UI.v1.SelectionPresentationVariant#LineQualifier",
+                                    "annotationPath": "com.sap.vocabularies.UI.v1.SelectionVariant#LineQualifier",
                                     "entitySet": "PYMBATCH_Bank"
                                 },
                                 "1": {
                                     "key": "tab2",
-                                    "annotationPath": "com.sap.vocabularies.UI.v1.SelectionPresentationVariant#LineQualifier2",
+                                    "annotationPath": "com.sap.vocabularies.UI.v1.SelectionVariant#LineQualifier2",
                                     "entitySet": "Item"
                                 }
                             }

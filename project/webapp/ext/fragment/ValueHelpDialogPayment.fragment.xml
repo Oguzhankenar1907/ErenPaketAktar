@@ -1,0 +1,40 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+    <Dialog id="valueHelpDialogPayment" 
+            title="Ödeme Tipi Seçin" 
+            type="Message" 
+            contentWidth="35%" 
+            contentHeight="50%"
+            resizable="true">
+        <content>
+            <Table id="responsiveTablePayment" 
+                   inset="true" 
+                   items="{mainModel>/I_PaymentType}"
+                   width="100%">
+                <columns>
+                    <Column width="15%">
+                        <Text text="Seç" />
+                    </Column>
+                    <Column width="60%" minScreenWidth="Tablet" demandPopin="true">
+                        <Text text="Ödeme Tipi Açıklaması" />
+                    </Column>
+                    <Column width="25%" minScreenWidth="Tablet" demandPopin="true">
+                        <Text text="Ödeme Tipi" />
+                    </Column>
+                </columns>
+                <items>
+                    <ColumnListItem type="Active" press="onPaymentTypeRowPress">
+                        <cells>
+                            <RadioButton groupName="paymentTypeGroup" select="onSelectRadioButtonPayment" selected="{= ${value_low} === ${mainModel>/selectedPaymentType/value_low} }" />
+                            <Text text="{mainModel>text}" />
+                            <Text text="{mainModel>value_low}" />
+                        </cells>
+                    </ColumnListItem>
+                </items>
+            </Table>
+        </content>
+        <buttons>
+            <Button text="Seç" press="onselectedPaymentType" />
+            <Button text="İptal" press="onCloseValueHelpDialog" />
+        </buttons>
+    </Dialog>
+</core:FragmentDefinition>

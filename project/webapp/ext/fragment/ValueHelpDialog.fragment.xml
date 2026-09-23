@@ -1,0 +1,94 @@
+<!-- ValueHelpDialog.fragment.xml değişiklikleri -->
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+    <Dialog id="valueHelpDialog" title="Banka Hesabı Seçin" type="Message" contentWidth="2000px" contentHeight="800px">
+        <content>
+        <VBox>
+            <HBox justifyContent="SpaceBetween">
+                <VBox style="margin-right: 1rem; width: 15rem;">
+                    <Label text="IBAN:" design="Bold" />
+                    <Input id="ibanFilter" liveChange="onFilterChange" />
+                </VBox>
+                <VBox style="margin-right: 1rem; width: 10rem;">
+                    <Label text="Para Birimi:" design="Bold" />
+                    <Input id="currencyFilter" liveChange="onFilterChange" />
+                </VBox>
+                <VBox style="margin-right: 1rem; width: 10rem;">
+                    <Label text="Şirket Kodu:" design="Bold" />
+                    <Input id="companyCodeFilter" liveChange="onFilterChange" />
+                </VBox> 
+                <VBox style="margin-right: 1rem; width: 15rem;">
+                    <Label text="Şirket Adı:" design="Bold" />
+                    <Input id="companyNameFilter" liveChange="onFilterChange" />
+                </VBox>
+                <VBox style="margin-right: 1rem; width: 15rem;">
+                    <Label text="Hesap Adı:" design="Bold" />
+                    <Input id="accountNameFilter" liveChange="onFilterChange" />
+                </VBox>
+                <VBox style="margin-right: 1rem; width: 12rem;">
+                    <Label text="Hesap No:" design="Bold" />
+                    <Input id="accountNumberFilter" liveChange="onFilterChange" />
+                </VBox>
+                <VBox style="margin-right: 1rem; width: 10rem;">
+                    <Label text="Banka Kodu:" design="Bold" />
+                    <Input id="bankCodeFilter" liveChange="onFilterChange" />
+                </VBox>
+                <VBox style="width: 15rem;">
+                    <Label text="Banka Adı:" design="Bold" />
+                    <Input id="bankNameFilter" liveChange="onFilterChange" />
+                </VBox>
+            </HBox>
+            
+        </VBox>
+            <Table id="responsiveTable" inset="true" growing="true" growingThreshold="20" items="{mainModel>/I_HouseBankAccountStdVH}" fixedLayout="true">
+                <columns>
+                    <Column width="5rem">
+                        <Text text="Seç" />
+                    </Column>
+                    <Column width="20rem">
+                        <Text text="IBAN" />
+                    </Column>
+                    <Column width="8rem">
+                        <Text text="Para Birimi" />
+                    </Column>
+                    <Column width="8rem">
+                        <Text text="Şirket Kodu" />
+                    </Column>
+                    <Column width="12rem">
+                        <Text text="Şirket Adı" />
+                    </Column>
+                    <Column width="20rem">
+                        <Text text="Hesap Adı" />
+                    </Column>
+                    <Column width="12rem">
+                        <Text text="Hesap Numarası" />
+                    </Column>
+                    <Column width="10rem">
+                        <Text text="Banka Kodu" />
+                    </Column>
+                    <Column width="15rem">
+                        <Text text="Banka Adı" />
+                    </Column>
+                </columns>
+                <items>
+                    <ColumnListItem type="Active" press="onBankAccountRowPress">
+                        <cells>
+                            <RadioButton groupName="bankAccountGroup" select="onSelectRadioButton" selected="{= ${HouseBankAccount} === ${mainModel>/selectedBankAccount/HouseBankAccount} }" />
+                            <Text text="{mainModel>IBAN}" wrapping="false" />
+                            <Text text="{mainModel>BankAccountCurrency}" wrapping="false" />
+                            <Text text="{mainModel>CompanyCode}" wrapping="false" />
+                            <Text text="{mainModel>CompanyCodeName}" wrapping="false" />
+                            <Text text="{mainModel>BankAccountDescription}" wrapping="false" />
+                            <Text text="{mainModel>BankAccountNumber}" wrapping="false" />
+                            <Text text="{mainModel>BankNumber}" wrapping="false" />
+                            <Text text="{mainModel>BankName}" wrapping="false" />
+                        </cells>
+                    </ColumnListItem>
+                </items>
+            </Table>
+        </content>
+        <buttons>
+            <Button text="Seç" press="onSelectBankAccount" />
+            <Button text="İptal" press="onCloseValueHelpDialogs" />
+        </buttons>
+    </Dialog>
+</core:FragmentDefinition>

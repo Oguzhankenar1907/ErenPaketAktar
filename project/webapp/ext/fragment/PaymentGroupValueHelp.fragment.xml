@@ -1,0 +1,23 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core">
+    <SelectDialog
+        id="paymentGroupSelectDialog"
+        title="Ödeme Grubu Seçimi"
+        noDataText="Kayıt bulunamadı."
+        search=".onValueHelpSearchPaymentGroup"
+        confirm=".onValueHelpConfirmPaymentGroup"
+        cancel=".onValueHelpClosePaymentGroup"
+        items="{
+            path: '/PAYMENTGROUP_BT',
+            templateShareable: false,
+            parameters: {
+                $select: 'Paymentgroup,Companycode'
+            }
+        }">
+        <StandardListItem
+            title="{Paymentgroup}"
+            
+            type="Active" />
+    </SelectDialog>
+</core:FragmentDefinition>

@@ -16,8 +16,11 @@ sap.ui.define([
             var oDataModel = this.getOwnerComponent().getModel("oDataModel");
             this.oMainModel = this.getOwnerComponent().getModel("mainModel");
             this.getView().setModel(this.oMainModel, "mainModel");
+            // var oSmartFilterBar = this.byId("yourSmartFilterBarId"); // SmartFilterBar'ın ID'sini burada belirleyin
+
 
         },
+       
         onAddItem: function (oEvent) {
 
             var oComboBox = new ComboBox({
@@ -59,28 +62,7 @@ sap.ui.define([
                 }
             });
 
-            var oModel = this.getView().getModel();
-            this.onGetHeader(oModel, oComboBox, oDialog);
-
             oDialog.open();
-        },
-
-        onGetHeader: function (oModel, oComboBox, oDialog) {
-            oModel.read("/PYMBATCH_Bank", {
-                success: function (oData) {
-                    oComboBox.removeAllItems();
-                    oData.results.forEach(function (item) {
-                        oComboBox.addItem(new Item({
-                            key: item.Paymentbatch,
-                            text: item.Paymentbatch
-                        }));
-                    });
-                },
-                error: function (oError) {
-                    console.error("Veri alma hatası:", oError);
-                    MessageBox.error("Veri alırken bir hata oluştu.");
-                }
-            });
         },
 
         onProcessSelectedValue: function (key, text) {
@@ -91,6 +73,8 @@ sap.ui.define([
                 aData.push(data); 
 
             });
+          
+            
             let oPayload = {
                 Paymentbatch: key,
                 to_Line: aData.map(row => ({
@@ -109,8 +93,6 @@ sap.ui.define([
                 success: function (oData) {
                     MessageBox.success("Tayin Etme işlemi başarılı.");
             
-                 
-            
                     oModel.read("/PYMBATCH_Bank", {
                         success: function (oData) {
                             var EndRow = oData.results[oData.results.length - 1];
@@ -126,7 +108,6 @@ sap.ui.define([
                                     MessageBox.error("Tayin Etme işlemi başarısız.");
                                 }
                             });
-
                         },
                         error: function (oError) {
                             MessageBox.error("Tayin Etme işlemi başarısız.");
@@ -141,9 +122,8 @@ sap.ui.define([
         },
         openButton: function(oEvent) {
         MessageToast.show("Custom handler invoked.");
-        },
-        onDeleteLine: function(oEvent) {
-        MessageToast.show("Custom handler invoked.");
         }
+        
+
     };
 });

@@ -1,36 +1,42 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:l="sap.ui.layout" xmlns:core="sap.ui.core">
-    <Dialog id="uploadDialogSet" title="Bank Hesap Bilgileri" contentWidth="650px" contentHeight="200px" stretch="false">
+    <Dialog  title="Bank Hesap Bilgileri" contentWidth="600px" contentHeight="300px" stretch="false">
         <content>
-            <VBox class="sapUiMediumMargin">
-                <Label text="Ödeme Paketi:" />
-                <Text text="-" />
-                <HBox width="100%" justifyContent="SpaceBetween" class="sapUiMediumMarginTop">
-                    <VBox width="20%">
-                        <Label text="Banka hesap tanıtıcısı:" />
+            <VBox id="_IDGenVBox1" class="sapUiSmallMargin">
+                <HBox id="_IDGenHBox" width="100%" justifyContent="SpaceBetween" class="sapUiSmallMarginTop">
+                    <VBox id="_IDGenVBox2" width="48%" class="sapUiTinyMargin">
+                        <Label id="_IDGenLabel" text="Banka hesap tanıtıcısı:" />
                         <Input 
                             id="bankAccountInput" 
                             showValueHelp="true" 
                             valueHelpRequest="onBankAccountValueHelp" 
-                            value="{/selectedBankAccount}" />
+                            value="{mainModel>/selectedBankAccount/BankAccountInternalID}" />
+                    </VBox> 
+                    <VBox id="_IDGenVBox3" width="48%" class="sapUiTinyMargin">
+                        <Label id="_IDGenLabel1" text="Ödeme Tipi:" />
+                        <Input 
+                            id="paymentType" 
+                            showValueHelp="true" 
+                            valueHelpRequest="onPaymentValueHelp" 
+                            value="{mainModel>/selectedPaymentType/value_low}" />
                     </VBox>
-                    <VBox width="20%">
-                        <Label text="Şirket kodu:" />
-                        <Input value="{/companyCode}" />
-                    </VBox>
-                    <VBox width="20%">
-                        <Label text="Hesap tanımı:" />
-                        <Input value="{/accountDescription}" />
-                    </VBox>
-                    <VBox width="20%">
-                        <Label text="Banka kontrol kodu:" />
-                        <Input value="{/bankControlCode}" />
+                </HBox>
+                <!-- Ödeme Tarihi alanı için DatePicker -->
+                <HBox id="_IDGenHBoxPaymentDate" width="100%" justifyContent="SpaceBetween" class="sapUiSmallMarginTop">
+                    <VBox id="_IDGenVBox4" width="48%" class="sapUiTinyMargin">
+                        <Label id="_IDGenLabel2" text="Ödeme Tarihi:" />
+                        <DatePicker 
+                            id="paymentDate" 
+                            value="{mainModel>/selectedPaymentDate}" 
+                            displayFormat="dd/MM/yyyy" 
+                            placeholder="Tarih seçiniz"
+                            change="onSelectPaymentDate" />
                     </VBox>
                 </HBox>
             </VBox>
         </content>
         <buttons>
-            <Button text="Kaydet" type="Emphasized" press="onSavePress" />
-            <Button text="İptal" press="onCloseDialog" />
+            <Button id="_IDGenButton" text="Kaydet" type="Emphasized" press="onSavePress" />
+            <Button id="_IDGenButton1" text="İptal" press="onCloseDialog" />
         </buttons>
     </Dialog>
 </core:FragmentDefinition>
