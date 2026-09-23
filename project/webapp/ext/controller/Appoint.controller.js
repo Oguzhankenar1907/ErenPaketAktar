@@ -166,52 +166,15 @@ sap.ui.define([
         onAppointButton: function (oEvent) {
             // Not: Buton artık tab0'da hiç görünmediği için aşağıdaki ID kontrolü
             // normal şartlarda hiç tetiklenmeyecek — ek güvence olarak bırakıldı.
-            var sSelectedKey = oEvent.mParameters.id;
-            var that = this;
+            var sSelectedKey = (oEvent && oEvent.mParameters) ? oEvent.mParameters.id : "";
 
             if (sSelectedKey === "com.erenho.project::sap.suite.ui.generic.template.ListReport.view.ListReport::PYMBATCH_Bank--onAppointButton-tab0") {
                 MessageBox.error("Ödeme talimatı için bu işlev kullanılabilir!");
                 return;
             }
 
-            var oModel = this.getView().getModel();
-
-            // Fiori Launchpad üzerinden aktif kullanıcıyı alıyoruz
-            var sUsername = "";
-            if (sap.ushell && sap.ushell.Container && sap.ushell.Container.getUser) {
-                var oUserInfo = sap.ushell.Container.getUser();
-                sUsername = oUserInfo.getFullName() || oUserInfo.getId();
-            } else {
-                sUsername = "Kullanıcı Bilgisi Bulunamadı";
-            }
-
-            var sAuthPath = oModel.createKey("/Button", {
-                Username: sUsername  // Buradaki "Username" kısmını gerçek key property adıyla değiştirin
-            });
-
-            oModel.read(sAuthPath, {
-                success: function (oData) {
-                    var sAppointStatus = oData.OPYTayinEt ? oData.OPYTayinEt.toUpperCase() : "";
-
-                    if (sAppointStatus.includes("VAR")) {
-                        that._openAppointDialog();
-                    } else {
-                        MessageBox.error("Bu işlemi gerçekleştirmek için 'Tayin Et' yetkiniz bulunmamaktadır.");
-                    }
-                },
-                error: function (oError) {
-                    var sErrorMsg = "Yetki kontrolü yapılamadı. Kullanıcı yetki matrisinde tanımlı olmayabilir.";
-
-                    try {
-                        var oParsedError = JSON.parse(oError.responseText);
-                        sErrorMsg = oParsedError.error.message.value || sErrorMsg;
-                    } catch (e) {
-                        // JSON parse edilemezse default hata mesajında kal
-                    }
-
-                    MessageBox.error(sErrorMsg);
-                }
-            });
+            // Yetki kontrolü kaldırıldı - doğrudan dialog açılıyor
+            this._openAppointDialog();
         },
 
         // Yetkili kullanıcı için açılan dialog fonksiyonu
