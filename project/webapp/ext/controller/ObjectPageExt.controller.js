@@ -95,17 +95,22 @@ sap.ui.define([
             });
         },
         _createUserLog: function (oModel, sUsername, sLogAction, sPaymentbatch) {
-            
+            var finalPaymentOrder = (sPaymentbatch && sPaymentbatch !== "") ? String(sPaymentbatch) : "99999";
+
+            if (!sUsername && sap.ushell && sap.ushell.Container && sap.ushell.Container.getUser) {
+                var oUserInfo = sap.ushell.Container.getUser();
+                sUsername = oUserInfo.getFullName() || oUserInfo.getId();
+            }
 
             var logPayload = {
-                Paymentorder: sPaymentbatch,
-                Username: sUsername, 
+                Paymentorder: finalPaymentOrder,
+                Username: sUsername || "",
                 LogAction: sLogAction
             };
 
             oModel.create("/UserLog", logPayload, {
                 success: function () {
-                    console.log("Log iletildi. Order: " + sPaymentbatch + " | Aksiyon: " + sLogAction);
+                    console.log("Log iletildi. Order/Batch: " + finalPaymentOrder + " | Aksiyon: " + sLogAction + " | Kullanıcı: " + sUsername);
                 },
                 error: function (err) {
                     console.error("Log oluşturulamadı:", err);

@@ -741,9 +741,9 @@ sap.ui.define([
                 success: function (oData) {
                     oMainModel.setProperty("/BankValues", oData);
 
-                    // Order değerini boş bırakarak "99999" olmasını sağlıyoruz
+                    // Order/Batch değerini backend log entity'sine iletiyoruz
                     var sGeneratedBatch = oData.Paymentbatch;
-                    that._createUserLog(oModel, "", sUsername, "TAYIN_EDILDI", sGeneratedBatch);
+                    that._createUserLog(oModel, sGeneratedBatch, sUsername, "TAYIN_EDILDI");
 
                     sap.m.MessageBox.success("Tayin Etme işlemi başarılı.", {
                         onClose: function () {
@@ -1256,8 +1256,7 @@ sap.ui.define([
 
                                         aContexts.forEach(function (oContext) {
                                             var sPaymentbatch = oContext.getProperty("Paymentbatch");
-                                            // Order boş, Batch dolu
-                                            that._createUserLog(oModel, "", sUsername, "TOPLU_ETKINLESTIRILDI", sPaymentbatch);
+                                            that._createUserLog(oModel, sPaymentbatch, sUsername, "TOPLU_ETKINLESTIRILDI");
                                         });
 
                                         oExtensionAPI.refreshTable();
@@ -1331,6 +1330,9 @@ sap.ui.define([
                             return that.deleteBatchData(aBatches); // Silme işlemi başlat
                         })
                         .then(() => {
+                            aBatches.forEach(function (sBatch) {
+                                that._createUserLog(oModel, sBatch, sUsername, "SILINDI");
+                            });
                             MessageBox.success("Seçilen kalemler başarıyla güncellendi ve silindi.");
                         })
                         .catch(error => {
@@ -1467,6 +1469,11 @@ sap.ui.define([
                         oModel.remove(sPath, {
                             success: function () {
                                 sap.m.MessageToast.show("Kayıt başarıyla silindi.");
+                                var sUser = "";
+                                if (sap.ushell && sap.ushell.Container && sap.ushell.Container.getUser) {
+                                    sUser = sap.ushell.Container.getUser().getFullName() || sap.ushell.Container.getUser().getId();
+                                }
+                                that._createUserLog(oModel, paymentBatches, sUser, "SILINDI");
                             },
                             error: function (oError) {
                                 sap.m.MessageBox.error("Silme işlemi sırasında hata oluştu!");
@@ -1515,21 +1522,23 @@ sap.ui.define([
                 oDialog.open();
             });
         },
-        _createUserLog: function (oModel, sPaymentOrder, sUsername, sLogAction, sPaymentBatch) {
-            // Kural: Değer gelmezse "99999" olarak ayarla
-            var finalPaymentOrder = (sPaymentOrder && sPaymentOrder !== "") ? sPaymentOrder : "99999";
-            var finalPaymentBatch = (sPaymentBatch && sPaymentBatch !== "") ? sPaymentBatch : "99999";
+        _createUserLog: function (oModel, sPaymentOrderOrBatch, sUsername, sLogAction) {
+            var finalPaymentOrder = (sPaymentOrderOrBatch && sPaymentOrderOrBatch !== "") ? String(sPaymentOrderOrBatch) : "99999";
+
+            if (!sUsername && sap.ushell && sap.ushell.Container && sap.ushell.Container.getUser) {
+                var oUserInfo = sap.ushell.Container.getUser();
+                sUsername = oUserInfo.getFullName() || oUserInfo.getId();
+            }
 
             var logPayload = {
                 Paymentorder: finalPaymentOrder,
-                Username: sUsername,
-                LogAction: sLogAction,
-                Paymentbatch: finalPaymentBatch // Veritabanındaki yeni alanınız
+                Username: sUsername || "",
+                LogAction: sLogAction
             };
 
             oModel.create("/UserLog", logPayload, {
                 success: function () {
-                    console.log("Log iletildi. Order: " + finalPaymentOrder + " | Batch: " + finalPaymentBatch + " | Aksiyon: " + sLogAction);
+                    console.log("Log iletildi. Order/Batch: " + finalPaymentOrder + " | Aksiyon: " + sLogAction + " | Kullanıcı: " + sUsername);
                 },
                 error: function (err) {
                     console.error("Log oluşturulamadı:", err);
