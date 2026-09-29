@@ -18,19 +18,14 @@ sap.ui.define([
             this.oMainModel = this.getOwnerComponent().getModel("mainModel");
             this.getView().setModel(this.oMainModel, "mainModel");
             this._initModel();
-
-            // 20 seçim limitini kaldır
             var oTable = this.getView().byId(
                 "com.erenho.project::sap.suite.ui.generic.template.ListReport.view.ListReport::PYMBATCH_Bank--responsiveTable"
             );
             if (oTable) {
                 oTable.setMultiSelectMode("Default");
             }
+
         },
-        /**
-         * Developer: Oğuzhan Kenar
-         * Date: 29.01.2026
-         */
         onBeforeRebindTableExtension: function (oEvent) {
 
             var oButtonTab0 = this.byId("onTopluEtkinlestirButton-tab2");
@@ -86,7 +81,6 @@ sap.ui.define([
                     oBindingParams.filters.push(new sap.ui.model.Filter("Payercompany", sap.ui.model.FilterOperator.Contains, oPayerCompanyInput.getValue()));
                 }
                 // 5. Ödeme Tarihi (Formatlanmış Filtreleme)
-                // 5. Ödeme Tarihi (Düz Gün.Ay.Yıl Formatı)
                 var oPaymentDatePicker = oView.byId("paymentDatePicker");
                 if (oPaymentDatePicker && oPaymentDatePicker.getDateValue()) {
                     var oDate = oPaymentDatePicker.getDateValue();
@@ -120,61 +114,48 @@ sap.ui.define([
         _initModel: function () {
             this.oMainModel.setProperty("/I_HouseBankAccountStdVH", []);
             this.oMainModel.setProperty("/I_PaymentType", []);
-
-
         },
 
-        onActive: function (oEvent) {
-            var oModel = this.getOwnerComponent().getModel();
-            var oContext = this.getView().getBindingContext();
-
-            if (!oContext) {
-                MessageBox.error("BindingContext bulunamadı!");
-                return;
-            }
-
-            var sPaymentBatch = oContext.getProperty("Paymentbatch");
-
-            if (!sPaymentBatch) {
-                MessageBox.error("Seçili Paymentbatch değeri bulunamadı!");
-                return;
-            }
-
-            var sPath = oModel.createKey("/PYMBATCH_Bank", {
-                Paymentbatch: sPaymentBatch
-            });
+        onAppointButton: function (oEvent) {
+            var sSelectedKey = oEvent.mParameters.id;
             var that = this;
 
-            var oUpdatedData = {
-                Paymentbatch: sPaymentBatch,
-                Status: "Y",
-                Statusx: "Aktif"
-            };
-
-            // Güncelleme işlemi ETag olmadan yapılıyor
-            oModel.update(sPath, oUpdatedData, {
-                success: function () {
-                    MessageToast.show("Kayıt başarıyla güncellendi!");
-                    oModel.refresh(true);
-                },
-                error: function (oError) {
-                    console.error("Güncelleme hatası:", oError);
-                    MessageBox.error("Güncelleme sırasında hata oluştu!");
-                }
-            });
-        },
-        onAppointButton: function (oEvent) {
-            // Not: Buton artık tab0'da hiç görünmediği için aşağıdaki ID kontrolü
-            // normal şartlarda hiç tetiklenmeyecek — ek güvence olarak bırakıldı.
-            var sSelectedKey = (oEvent && oEvent.mParameters) ? oEvent.mParameters.id : "";
-
+            // Sekme kontrolü: tab0'da bu işlem uyarısı verilir ve işlem kesilir
             if (sSelectedKey === "com.erenho.project::sap.suite.ui.generic.template.ListReport.view.ListReport::PYMBATCH_Bank--onAppointButton-tab0") {
-                MessageBox.error("Ödeme talimatı için bu işlev kullanılabilir!");
+                sap.m.MessageBox.error("Ödeme talimatı için bu işlev kullanılabilir!");
                 return;
             }
 
-            // Yetki kontrolü kaldırıldı - doğrudan dialog açılıyor
-            this._openAppointDialog();
+            // Fiori Launchpad üzerinden aktif kullanıcıyı alıyoruz
+            var sUsername = "";
+            if (sap.ushell && sap.ushell.Container) {
+                sUsername = sap.ushell.Container.getUser().getFullName();
+            }
+
+            var oModel = this.getView().getModel();
+
+            var sAuthPath = oModel.createKey("/Button", {
+                Username: sUsername
+            });
+
+            // Yetki Tablosundan Kullanıcıyı Oku
+            oModel.read(sAuthPath, {
+                success: function (oData) {
+
+                    // Boolean (true/false) yetki kontrolü
+                    if (oData.OPYTayinEt === true) {
+
+                        // Kullanıcı yetkiliyse dialog ekranını aç
+                        that._openAppointDialog();
+
+                    } else {
+                        sap.m.MessageBox.error("Bu işlemi gerçekleştirmek için 'Tayin Et' yetkiniz bulunmamaktadır.");
+                    }
+                },
+                error: function (oError) {
+                    sap.m.MessageBox.error("Kullanıcı yetki tablosunda bulunamadı. Bu işlemi gerçekleştirmek için yetkiniz bulunmamaktadır.");
+                }
+            });
         },
 
         // Yetkili kullanıcı için açılan dialog fonksiyonu
@@ -210,25 +191,17 @@ sap.ui.define([
             });
         },
 
-        _resetDialogData: function () {
-            this.oMainModel.setProperty("/selectedBankAccount", {});
-            this.oMainModel.setProperty("/selectedPaymentType", []);
-            this.oMainModel.setProperty("/selectedPaymentDate", "");
-            this._clearAllFilters();
-        },
-
-
         // Function to open the value help dialog
         onBankAccountValueHelp: function (oEvent) {
             var oInput = oEvent.getSource();
             var oView = this.getView();
-            var oModel = this.getView().getModel(); // Assuming the default model is set
-            var that = this
+            var oModel = this.getView().getModel();
+            var that = this;
 
             // Create and open the ValueHelpDialog
             if (!this._oValueHelpDialog) {
                 Fragment.load({
-                    name: "com/erenho/project/ext/fragment/ValueHelpDialog", // Path to the value help dialog fragment
+                    name: "com/erenho/project/ext/fragment/ValueHelpDialog",
                     controller: this
                 }).then(function (oDialog) {
                     this._oValueHelpDialog = oDialog;
@@ -255,117 +228,16 @@ sap.ui.define([
             });
         },
 
-        onApplyFilters: function (oEvent) {
-            var oModel = this.getView().getModel("mainModel");
-
-
-            // Eğer tüm veriler daha önce saklanmadıysa, sakla
-            var aAllData = oModel.getProperty("/AllData");
-            if (!aAllData) {
-                aAllData = oModel.getProperty("/I_HouseBankAccountStdVH");
-                oModel.setProperty("/AllData", aAllData);
-            }
-            var normalizeText = function (text) {
-                if (!text) return "";
-                return text
-                    .toUpperCase()
-                    .replace(/İ/g, 'I')
-                    .replace(/I/g, 'I')
-                    .replace(/Ş/g, 'S')
-                    .replace(/Ğ/g, 'G')
-                    .replace(/Ü/g, 'U')
-                    .replace(/Ö/g, 'O')
-                    .replace(/Ç/g, 'C');
-            };
-
-            // Filtre alanlarındaki değerleri al
-            // var sCurrency = sap.ui.getCore().byId("currencyFilter") ? sap.ui.getCore().byId("currencyFilter").getValue().toUpperCase() : "";
-            // var sIban = sap.ui.getCore().byId("ibanFilter") ? sap.ui.getCore().byId("ibanFilter").getValue().toUpperCase() : "";
-            // var sCompanyCode = sap.ui.getCore().byId("companyCodeFilter") ? sap.ui.getCore().byId("companyCodeFilter").getValue().toUpperCase() : "";
-            // var sCompanyName = sap.ui.getCore().byId("companyNameFilter") ? sap.ui.getCore().byId("companyNameFilter").getValue().toUpperCase() : "";
-            // var sAccountName = sap.ui.getCore().byId("accountNameFilter") ? sap.ui.getCore().byId("accountNameFilter").getValue().toUpperCase() : "";
-            // var sAccountNumber = sap.ui.getCore().byId("accountNumberFilter") ? sap.ui.getCore().byId("accountNumberFilter").getValue().toUpperCase() : "";
-            // var sBankCode = sap.ui.getCore().byId("bankCodeFilter") ? sap.ui.getCore().byId("bankCodeFilter").getValue().toUpperCase() : "";
-            // var sBankName = sap.ui.getCore().byId("bankNameFilter") ? sap.ui.getCore().byId("bankNameFilter").getValue().toUpperCase() : "";
-            var sCurrency = normalizeText(sap.ui.getCore().byId("currencyFilter") ? sap.ui.getCore().byId("currencyFilter").getValue() : "");
-            var sIban = normalizeText(sap.ui.getCore().byId("ibanFilter") ? sap.ui.getCore().byId("ibanFilter").getValue() : "");
-            var sCompanyCode = normalizeText(sap.ui.getCore().byId("companyCodeFilter") ? sap.ui.getCore().byId("companyCodeFilter").getValue() : "");
-            var sCompanyName = normalizeText(sap.ui.getCore().byId("companyNameFilter") ? sap.ui.getCore().byId("companyNameFilter").getValue() : "");
-            var sAccountName = normalizeText(sap.ui.getCore().byId("accountNameFilter") ? sap.ui.getCore().byId("accountNameFilter").getValue() : "");
-            var sAccountNumber = normalizeText(sap.ui.getCore().byId("accountNumberFilter") ? sap.ui.getCore().byId("accountNumberFilter").getValue() : "");
-            var sBankCode = normalizeText(sap.ui.getCore().byId("bankCodeFilter") ? sap.ui.getCore().byId("bankCodeFilter").getValue() : "");
-            var sBankName = normalizeText(sap.ui.getCore().byId("bankNameFilter") ? sap.ui.getCore().byId("bankNameFilter").getValue() : "");
-
-
-            // Model üzerinden filtreleme
-            var aFilteredData = aAllData.filter(function (item) {
-                return (
-                    (!sIban || normalizeText(item.IBAN).includes(sIban)) &&
-                    (!sCurrency || normalizeText(item.BankAccountCurrency).includes(sCurrency)) &&
-                    (!sCompanyCode || normalizeText(item.CompanyCode).includes(sCompanyCode)) &&
-                    (!sCompanyName || normalizeText(item.CompanyCodeName).includes(sCompanyName)) &&
-                    (!sAccountName || normalizeText(item.BankAccountDescription).includes(sAccountName)) &&
-                    (!sAccountNumber || normalizeText(item.BankAccountNumber).includes(sAccountNumber)) &&
-                    (!sBankCode || normalizeText(item.BankNumber).includes(sBankCode)) &&
-                    (!sBankName || normalizeText(item.BankName).includes(sBankName))
-                );
-            });
-
-            // Filtrelenmiş veriyi modele kaydet
-            oModel.setProperty("/I_HouseBankAccountStdVH", aFilteredData);
-        },
-
-        onCloseValueHelpDialogs: function () {
-            if (this._oValueHelpDialog) {
-                this._oValueHelpDialog.close();
-                this._clearValueHelpFilters(); // İptal tuşunda filtreleri temizle
-            }
-        },
-        _clearValueHelpFilters: function () {
-            var oModel = this.getView().getModel("mainModel");
-
-            // Orijinal veriyi geri yükle
-            var aAllData = oModel.getProperty("/AllData");
-            if (aAllData) {
-                oModel.setProperty("/I_HouseBankAccountStdVH", aAllData);
-            }
-
-            var oDialog = this._oValueHelpDialog;
-            if (!oDialog) return;
-
-            var aFilterIds = [
-                "ibanFilter",
-                "currencyFilter",
-                "companyCodeFilter",
-                "companyNameFilter",
-                "accountNameFilter",
-                "accountNumberFilter",
-                "bankCodeFilter",
-                "bankNameFilter"
-            ];
-
-            aFilterIds.forEach(function (sId) {
-                // Fragment içindeki input alanlarını temizle
-                var oInput = oDialog.findAggregatedObjects(true, function (o) {
-                    return o.getId().endsWith(sId);
-                })[0];
-
-                if (oInput) {
-                    oInput.setValue("");
-                }
-            });
-        },
-
         onPaymentValueHelp: function (oEvent) {
             var oInput = oEvent.getSource();
             var oView = this.getView();
-            var oModel = this.getView().getModel(); // Assuming the default model is set
-            var that = this
+            var oModel = this.getView().getModel();
+            var that = this;
 
             // Create and open the ValueHelpDialog
             if (!this._oValueHelpDialogPayment) {
                 Fragment.load({
-                    name: "com/erenho/project/ext/fragment/ValueHelpDialogPayment", // Path to the value help dialog fragment
+                    name: "com/erenho/project/ext/fragment/ValueHelpDialogPayment",
                     controller: this
                 }).then(function (oDialog) {
                     this._oValueHelpDialogPayment = oDialog;
@@ -386,63 +258,54 @@ sap.ui.define([
                 }
             });
         },
+
         onSelectPaymentDate: function (oEvent) {
-            // Kullanıcı tarih seçtiğinde tetiklenir
             var oDatePicker = oEvent.getSource();
-            var oSelectedDate = oDatePicker.getDateValue(); // Seçilen tarihi al
+            var oSelectedDate = oDatePicker.getDateValue();
             if (oSelectedDate) {
-                // Tarih seçildiyse, date formatına göre işlemler yapabilirsiniz
                 var oDateFormat = DateFormat.getInstance({ pattern: "dd/MM/yyyy" });
                 var sFormattedDate = oDateFormat.format(oSelectedDate);
-                this.oMainModel.setProperty("/selectedPaymentDate", sFormattedDate); // Seçilen tarihi modele kaydet
+                this.oMainModel.setProperty("/selectedPaymentDate", sFormattedDate);
             } else {
                 MessageToast.show("Tarih seçilmedi!");
             }
 
-            // Bu kısmı dialog referansı ile değiştirin
             if (this.pDialog) {
                 var oDatePickerFragment = sap.ui.getCore().byId(this.pDialog.getId() + "--paymentDate");
                 if (oDatePickerFragment) {
-                    oDatePickerFragment.setDateValue(null); // DatePicker'ı temizle
+                    oDatePickerFragment.setDateValue(null);
                 }
             }
         },
 
         onBankAccountRowPress: function (oEvent) {
             var oItem = oEvent.getSource();
-            var oRadioButton = oItem.getCells()[0]; // İlk hücredeki RadioButton
+            var oRadioButton = oItem.getCells()[0];
 
-            // RadioButton'u programatik olarak seç
             oRadioButton.setSelected(true);
 
-            // Model güncellenmesini force et
             var selectedRowData = oItem.getBindingContext("mainModel").getObject();
             this.getView().getModel("mainModel").setProperty("/selectedBankAccount", selectedRowData);
 
-            // Radio butonun seçim olayını manuel tetikle
             oRadioButton.fireSelect({ selected: true });
         },
 
         onPaymentTypeRowPress: function (oEvent) {
             var oItem = oEvent.getSource();
-            var oRadioButton = oItem.getCells()[0]; // İlk hücredeki RadioButton
+            var oRadioButton = oItem.getCells()[0];
 
-            // RadioButton'u programatik olarak seç
             oRadioButton.setSelected(true);
 
-            // Model güncellenmesini force et
             var selectedRowDataPayment = oItem.getBindingContext("mainModel").getObject();
             this.getView().getModel("mainModel").setProperty("/selectedPaymentType", selectedRowDataPayment);
 
-            // Radio butonun seçim olayını manuel tetikle
             oRadioButton.fireSelect({ selected: true });
         },
 
-        // Function to handle the selection of a bank account
         onSelectBankAccount: function () {
-            // Retrieve the currently selected bank account from the main model
             var selectedBankAccount = this.getView().getModel("mainModel").getProperty("/selectedBankAccount");
             this._oValueHelpDialog.close();
+            this._clearValueHelpFilters();
         },
 
         onselectedPaymentType: function () {
@@ -453,287 +316,425 @@ sap.ui.define([
         onSelectRadioButton: function (oEvent) {
             var selectedRowData = oEvent.getSource().getBindingContext("mainModel").getObject();
             this.getView().getModel("mainModel").setProperty("/selectedBankAccount", selectedRowData);
-
-            // UI üzerindeki radio button'u manuel olarak işaretle
             oEvent.getSource().setSelected(true);
         },
 
         onSelectRadioButtonPayment: function (oEvent) {
             var selectedRowDataPayment = oEvent.getSource().getBindingContext("mainModel").getObject();
             this.getView().getModel("mainModel").setProperty("/selectedPaymentType", selectedRowDataPayment);
-
-            // UI üzerindeki radio button'u manuel olarak işaretle
             oEvent.getSource().setSelected(true);
         },
 
-
-
+        /**
+         * @name onSavePress
+         * @description Seçili ödeme taleplerini doğrular, asenkron olarak ödeme grubu yetkilerini kontrol eder ve banka tayin (batch create) işlemini gerçekleştirir.
+         * @developer Oğuzhan Kenar
+         * @date 2026-04-09
+         */
         onSavePress: function () {
             var oMainModel = this.oMainModel;
+            var that = this;
+            var oModel = this.getView().getModel();
+
+            // Modelden seçili bağlamları alıp diziye aktarma işlemi
+            let aData = [];
+            let aContexts = this.extensionAPI.getSelectedContexts();
+
+            aContexts.forEach(function (element) {
+                let data = element.getModel().getObject(element.getPath());
+                aData.push(data);
+            });
+
+            this.oMainModel.setProperty("/SelectedItem", aData);
+            this.oMainModel.setProperty("/SelectedItems", aData);
+
+            var SelectedItems = this.oMainModel.getProperty("/SelectedItems");
             var selectedBankAccount = this.oMainModel.getProperty("/selectedBankAccount");
             var selectedPaymentType = this.oMainModel.getProperty("/selectedPaymentType");
-            var selectedPaymentDate = this.oMainModel.getProperty("/selectedPaymentDate");
+            var sSelectedDate = this.oMainModel.getProperty("/selectedPaymentDate");
 
+            // 1. TEMEL EKSİKLİK KONTROLLERİ
+            if (!SelectedItems || SelectedItems.length === 0) {
+                sap.m.MessageBox.warning("Herhangi bir kalem seçilmedi.");
+                return;
+            }
 
             if (!selectedBankAccount || !selectedBankAccount.BankAccountInternalID) {
-                MessageBox.error("Lütfen banka hesap tanıtıcısı seçiniz!");
+                sap.m.MessageBox.error("Lütfen banka hesap tanıtıcısı seçiniz!");
                 return;
             }
 
             if (!selectedPaymentType || !selectedPaymentType.value_low) {
-                MessageBox.error("Lütfen ödeme tipi seçiniz!");
+                sap.m.MessageBox.error("Lütfen ödeme tipi seçiniz!");
                 return;
             }
 
-            if (!selectedPaymentDate) {
-                MessageBox.error("Lütfen ödeme tarihi seçiniz!");
+            if (!sSelectedDate) {
+                sap.m.MessageBox.error("Lütfen ödeme tarihi seçiniz!");
                 return;
             }
 
-            let aData = [];
-            let aContexts = this.extensionAPI.getSelectedContexts();
-            aContexts.forEach(element => {
-                let data = element.getModel().getObject(element.getPath());
-                aData.push(data);
-
+            // 2. FİRMA VE ŞİRKET KODU KONTROLLERİ (Payercompany Senkronizasyonu)
+            var referencePayerCompany = SelectedItems[0].Payercompany;
+            var isAllSame = SelectedItems.every(function (item) {
+                return item.Payercompany === referencePayerCompany;
             });
-            this.oMainModel.setProperty("/SelectedItem", aData);
 
-
-
-            var that = this
-            var SelectedItems = this.oMainModel.getProperty("/SelectedItems");
-            var selectedBankAccount = this.oMainModel.getProperty("/selectedBankAccount");
-            var SelectedItems = this.oMainModel.getProperty("/SelectedItems");
-            var selectedBankAccount = this.oMainModel.getProperty("/selectedBankAccount");
-
-            if (SelectedItems && SelectedItems.length > 0) {
-                // İlk öğenin Payercompany değerini referans alıyoruz
-                var referencePayerCompany = SelectedItems[0].Payercompany;
-
-                // Tüm öğelerin aynı Payercompany değerine sahip olup olmadığını kontrol ediyoruz
-                var isAllSame = SelectedItems.every(function (item) {
-                    return item.Payercompany === referencePayerCompany;
-                });
-
-                if (!isAllSame) {
-                    // Hata mesajı gösteriliyor
-                    MessageBox.error("Seçilen Ödeme Taleplerinin Ödeyen Firmaları Farklı Olamaz!");
-                    return; // İşlem burada durduruluyor
-                }
-
-                // selectedBankAccount'taki CompanyCode ile seçili itemların Payercompany değerlerinin aynı olup olmadığını kontrol ediyoruz
-                if (selectedBankAccount && selectedBankAccount.CompanyCode !== referencePayerCompany) {
-                    MessageBox.error("Banka Hesabının Şirket Kodu ile Ödeme Taleplerinin Şirket Kodları Uyuşmuyor!");
-                    return; // İşlem burada durduruluyor
-                }
-
-                let uniquePaymentGroups = [...new Set(SelectedItems.map(item => item.PaymentGroup))];
-
-                // PaymentGroupAuth servisinden Appointmentstatus kontrolü
-                var oModel = this.getView().getModel();
-                var sCompanyCode = referencePayerCompany; // Ödeyen firma = şirket kodu
-
-                // Asenkron OData okuma — devamını callback içine alıyoruz
-                oModel.read("/BT_PAYMENTGROUP_AUTH", {
-                    filters: [
-                        new Filter("Companycode", FilterOperator.EQ, sCompanyCode)
-                    ],
-                    success: function (oData) {
-                        var aResults = oData.results;
-
-                        if (aResults.length === 0) {
-                            // Servis kaydı yoksa güvenli tarafta kal, devam etme
-                            MessageBox.error("Şirket koduna ait ödeme grubu yetki kaydı bulunamadı.");
-                            return;
-                        }
-
-                        var sAppointmentstatus = aResults[0].Appointmentstatus;
-
-                        if (sAppointmentstatus === "Tekli" && uniquePaymentGroups.length > 1) {
-                            MessageBox.error("Farklı ödeme grupları tayin edilemez!");
-                            return;
-                        }
-
-                        // Çoklu veya tek grup seçimi — devam et
-                        that._continueConfirmAppoint(SelectedItems, selectedBankAccount);
-                    },
-                    error: function (oError) {
-                        MessageBox.error("PaymentGroupAuth servisi okunurken hata oluştu.");
-                    }
-                });
-
-
-
-                // Devam eden işlem buraya yazılır...
-            } else {
-                MessageBox.warning("Herhangi bir kalem seçilmedi.");
+            if (!isAllSame) {
+                sap.m.MessageBox.error("Seçilen Ödeme Taleplerinin Ödeyen Firmaları Farklı Olamaz!");
+                return;
             }
 
-        },
+            if (selectedBankAccount.CompanyCode !== referencePayerCompany) {
+                sap.m.MessageBox.error("Banka Hesabının Şirket Kodu ile Ödeme Taleplerinin Şirket Kodları Uyuşmuyor!");
+                return;
+            }
 
-        _continueConfirmAppoint: function (SelectedItems, selectedBankAccount) {
-            var that = this;
-            var oMainModel = this.oMainModel;
-            var selectedPaymentType = this.oMainModel.getProperty("/selectedPaymentType");
-            var sSelectedDate = this.oMainModel.getProperty("/selectedPaymentDate");
-
-            var selectedItems = this.oMainModel.getProperty("/SelectedItems");
+            // 3. TARİH GEÇERLİLİK KONTROLLERİ
             let hasError = false;
+            var today = new Date();
+            today.setHours(0, 0, 0, 0);
 
+            var currentYear = today.getFullYear();
+            var currentMonth = String(today.getMonth() + 1).padStart(2, '0');
+            var currentDay = String(today.getDate()).padStart(2, '0');
+            var todayStr = Number(`${currentYear}${currentMonth}${currentDay}`);
 
-            selectedItems.forEach(function (item, index) {
-                var paymentDateString = item.Paymentdate2; // Örneğin "18/12/2024"
-                var selectedPaymentDateString = that.oMainModel.getProperty("/selectedPaymentDate"); // Örneğin "19/12/2024"
+            SelectedItems.forEach(function (item) {
+                var selectedPaymentDateString = that.oMainModel.getProperty("/selectedPaymentDate");
+                var sanitizedSelectedDateString = selectedPaymentDateString.replace(/\//g, '');
 
-                // İlk tarihi '/' karakterlerinden temizle
-                var sanitizedPaymentDateString = paymentDateString.replace(/\./g, ''); // "18122024"
-                var sanitizedSelectedDateString = selectedPaymentDateString.replace(/\//g, ''); // "19122024"
+                var selectedYear = sanitizedSelectedDateString.substr(4, 4);
+                var selectedMonth = sanitizedSelectedDateString.substr(2, 2);
+                var selectedDay = sanitizedSelectedDateString.substr(0, 2);
 
-                // Her iki tarihi de parçalara ayır
-                var paymentYear = sanitizedPaymentDateString.substr(4, 4);  // "2024"
-                var paymentMonth = sanitizedPaymentDateString.substr(2, 2); // "12" (0 tabanlı: 11)
-                var paymentDate = sanitizedPaymentDateString.substr(0, 2);  // "18"
+                var selectedDateObj = parseInt((selectedYear + selectedMonth + selectedDay), 10);
 
-                var selectedYear = sanitizedSelectedDateString.substr(4, 4);  // "2024"
-                var selectedMonth = sanitizedSelectedDateString.substr(2, 2); // "12" (0 tabanlı: 11)
-                var selectedDay = sanitizedSelectedDateString.substr(0, 2);  // "19"
-
-                // Date objeleri oluştur
-                var paymentDateObj = (paymentYear + paymentMonth + paymentDate);
-                var selectedDateObj = (selectedYear + selectedMonth + selectedDay);
-
-                var selectedDateObj = parseInt(selectedDateObj, 10);
-                var paymentDateObj = parseInt(paymentDateObj, 10);
-
-                // Koşul: paymentDate, selectedDate'den küçük ya da eşit olamaz
-                // if (selectedDateObj === paymentDateObj) {
-                //     // Eğer tarihler eşitse işlemler sorunsuz devam eder
-                //     console.log("Tarihler eşit, işlem devam ediyor.");
-                // } else if (selectedDateObj > paymentDateObj) {
-                //     // Eğer seçilen tarih büyükse işlemler devam eder
-                //     console.log("Seçilen tarih, belirlenen tarihten büyük, işlem devam ediyor.");
-                // } else {
-                //     // Eğer seçilen tarih küçükse hata verilir
-                //     MessageBox.error(
-                //         "Seçilen ödeme tarihi, belirlenen ödeme tarihinden daha erken olamaz",
-                //         {
-                //             icon: MessageBox.Icon.ERROR,
-                //             title: "Hata",
-                //             actions: [MessageBox.Action.OK],
-                //         }
-                //     );
-                //     hasError = true;  // Set error flag
-                //     // return;  // Stop processing further
-                // }
+                if (selectedDateObj < todayStr) {
+                    sap.m.MessageBox.error(
+                        "Seçilen ödeme tarihi bugünden önce olamaz. Lütfen bugün veya ileri bir tarih seçiniz.",
+                        {
+                            icon: sap.m.MessageBox.Icon.ERROR,
+                            title: "Geçersiz Tarih",
+                            actions: [sap.m.MessageBox.Action.OK]
+                        }
+                    );
+                    hasError = true;
+                }
             });
 
-            // If error occurred, stop further function execution
             if (hasError) {
                 return;
             }
 
-            let uniquePaymentTypes = [...new Set(SelectedItems.map(item => item.Paymenttype))];
+            // 4. ÖDEME TİPİ VE TUTARLILIK KONTROLLERİ
+            let uniquePaymentTypes = [...new Set(SelectedItems.map(function (item) { return item.Paymenttype; }))];
             if (uniquePaymentTypes.length > 1) {
-                MessageBox.error("Seçilen satırların ödeme tipleri tek bir değer içermelidir");
+                sap.m.MessageBox.error("Seçilen satırların ödeme tipleri tek bir değer içermelidir");
                 return;
             }
-            const selectedPaymentValueLow = selectedPaymentType.value_low; // Seçilen ödeme tipinin value_low kısmı
+
+            const selectedPaymentValueLow = selectedPaymentType.value_low;
             if (uniquePaymentTypes[0] !== selectedPaymentValueLow) {
-                MessageBox.error("Seçilen Ödeme tipi ile paket içerisindeki ödeme tipi uyuşmamaktadır");
+                sap.m.MessageBox.error("Seçilen Ödeme tipi ile paket içerisindeki ödeme tipi uyuşmamaktadır");
                 return;
             }
 
-            // Housebank para birimi
+            // 5. PARA BİRİMİ EŞLEŞME KONTROLÜ
             let houseBankCurrency = selectedBankAccount.BankAccountCurrency;
-
-            // Seçilen para birimlerinin Housebank ile eşleşmesi kontrolü
-            let currencies = SelectedItems.map(item => item.Currency);
-            let invalidCurrencies = currencies.filter(currency => currency !== houseBankCurrency);
+            let currencies = SelectedItems.map(function (item) { return item.Currency; });
+            let invalidCurrencies = currencies.filter(function (currency) { return currency !== houseBankCurrency; });
 
             if (invalidCurrencies.length > 0) {
-                MessageBox.error("Seçilen para birimleri ile Ödeme paketi içerisinde ki para birimi uyuşmamaktadır");
+                sap.m.MessageBox.error("Seçilen para birimleri ile Ödeme paketi içerisinde ki para birimi uyuşmamaktadır");
                 return;
             }
-            var selectedPaymentDateString = that.oMainModel.getProperty("/selectedPaymentDate"); // Örneğin "19/12/2024"
 
-            // İlk tarihi '/' karakterlerinden temizle
-            var sanitizedSelectedDateString = selectedPaymentDateString.replace(/\//g, ''); // "19122024"
+            // 6. ÖDEME GRUBU (PAYMENT GROUP) YETKİ KONTROLÜ VE KAYIT ZİNCİRİ
+            let uniquePaymentGroups = [...new Set(SelectedItems.map(function (item) { return item.PaymentGroup; }))];
 
-            // Tarihi parçalara ayır
-            var selectedDay = sanitizedSelectedDateString.substr(0, 2);  // "19"
-            var selectedMonth = sanitizedSelectedDateString.substr(2, 2); // "12"
-            var selectedYear = sanitizedSelectedDateString.substr(4, 4);  // "2024"
+            sap.ui.core.BusyIndicator.show(0);
 
-            // Date objesi oluştur (string formatında)
-            // var selectedDateString = selectedYear + selectedMonth + selectedDay; // "20241219"
-            var selectedDateString = selectedDay + "." + selectedMonth + "." + selectedYear;
+            oModel.read("/BT_PAYMENTGROUP_AUTH", {
+                filters: [
+                    new sap.ui.model.Filter("Companycode", sap.ui.model.FilterOperator.EQ, referencePayerCompany)
+                ],
+                success: function (oDataAuth) {
+                    var aResults = oDataAuth.results;
 
+                    if (aResults.length === 0) {
+                        sap.ui.core.BusyIndicator.hide();
+                        sap.m.MessageBox.error("Şirket koduna ait ödeme grubu yetki kaydı bulunamadı.");
+                        return;
+                    }
 
+                    var sAppointmentstatus = aResults[0].Appointmentstatus;
 
-            const oHeader = {
-                Bankaccountinternalid: selectedBankAccount.BankAccountInternalID,
-                BankControlKey: selectedBankAccount.BankControlKey,
-                Companycode: selectedBankAccount.CompanyCode,
-                Housebank: selectedBankAccount.HouseBank,
-                Housebankaccount: selectedBankAccount.HouseBankAccount,
-                Paymentdatepb: sSelectedDate,
-                IBAN: selectedBankAccount.IBAN,
-                BankName: selectedBankAccount.BankName,
-                Paymenttype: selectedPaymentValueLow,
-                sSelectedDate: selectedDateString,
-                BankInternalID: selectedBankAccount.BankInternalID
+                    if (sAppointmentstatus === "Tekli" && uniquePaymentGroups.length > 1) {
+                        sap.ui.core.BusyIndicator.hide();
+                        sap.m.MessageBox.error("Farklı ödeme grupları tayin edilemez!");
+                        return;
+                    }
 
-            };
+                    // --- YETKİ ONAYLANDI: TAYİN (CREATE) İŞLEMİNE GEÇİŞ ---
+                    var selectedPaymentDateString = that.oMainModel.getProperty("/selectedPaymentDate");
+                    var sanitizedSelectedDateString = selectedPaymentDateString.replace(/\//g, '');
+                    var selectedDayStr = sanitizedSelectedDateString.substr(0, 2);
+                    var selectedMonthStr = sanitizedSelectedDateString.substr(2, 2);
+                    var selectedYearStr = sanitizedSelectedDateString.substr(4, 4);
 
-            const aItems = SelectedItems.map((item) => {
-                return {
-                    Paymentline: item.Paymentline,
-                    Paymentorder: item.Paymentorder,
-                };
-            });
+                    var selectedDateStringFormat = selectedDayStr + "." + selectedMonthStr + "." + selectedYearStr;
 
-            const oPayload = {
-                ...oHeader,
-                to_Line: aItems
-            };
+                    const oHeader = {
+                        Bankaccountinternalid: selectedBankAccount.BankAccountInternalID,
+                        BankControlKey: selectedBankAccount.BankControlKey,
+                        Companycode: selectedBankAccount.CompanyCode,
+                        Housebank: selectedBankAccount.HouseBank,
+                        Housebankaccount: selectedBankAccount.HouseBankAccount,
+                        Paymentdatepb: sSelectedDate,
+                        IBAN: selectedBankAccount.IBAN,
+                        BankName: selectedBankAccount.BankName,
+                        Paymenttype: selectedPaymentValueLow,
+                        sSelectedDate: selectedDateStringFormat,
+                        BankInternalID: selectedBankAccount.BankInternalID
+                    };
 
-            var oModel = this.getView().getModel();
-
-            oModel.create("/PYMBATCH_Bank", oPayload, {
-                success: function (oData) {
-                    oMainModel.setProperty("/BankValues", oData);
-
-                    // Seçilen kalemlerin Paymentorder değerlerini logluyoruz
-                    var aUniquePaymentOrders = [...new Set(SelectedItems.map(function (item) {
-                        return item.Paymentorder;
-                    }))];
-
-                    aUniquePaymentOrders.forEach(function (sOrder) {
-                        that._createUserLog(oModel, sOrder, "", "TAYIN_EDILDI");
+                    const aItems = SelectedItems.map(function (item) {
+                        return {
+                            Paymentline: item.Paymentline,
+                            Paymentorder: item.Paymentorder
+                        };
                     });
 
-                    sap.m.MessageBox.success("Tayin Etme işlemi başarılı.", {
-                        onClose: function () {
-                            that.ItemStatus();
-                            that.updateAllSelectedIbans();
-                            that._clearFiltersAndCloseDialog();
-                        }.bind(that)
+                    const oPayload = { ...oHeader, to_Line: aItems };
+
+                    oModel.create("/PYMBATCH_Bank", oPayload, {
+                        success: function (oDataCreate) {
+                            oMainModel.setProperty("/BankValues", oDataCreate);
+
+                            // Seçilen kalemlerin Paymentorder değerlerini logluyoruz
+                            var aUniquePaymentOrders = [...new Set(SelectedItems.map(function (item) {
+                                return item.Paymentorder;
+                            }))];
+
+                            aUniquePaymentOrders.forEach(function (sOrder) {
+                                that._createUserLog(oModel, sOrder, "", "TAYIN_EDILDI");
+                            });
+
+                            // Önce kalem statülerini ve ardından Header toplam değerleri Promise ile yönetiyoruz
+                            that.ItemStatus()
+                                .then(function () {
+                                    sap.ui.core.BusyIndicator.hide();
+                                    sap.m.MessageBox.success("Tayin Etme işlemi başarılı.", {
+                                        onClose: function () {
+                                            if (typeof that.updateAllSelectedIbans === "function") {
+                                                that.updateAllSelectedIbans();
+                                            }
+                                            if (typeof that._closeAndClearDialog === "function") {
+                                                that._closeAndClearDialog();
+                                            }
+                                            if (typeof that._clearFiltersAndCloseDialog === "function") {
+                                                that._clearFiltersAndCloseDialog();
+                                            }
+                                        }
+                                    });
+                                })
+                                .catch(function (err) {
+                                    sap.ui.core.BusyIndicator.hide();
+                                    sap.m.MessageBox.error("Paket oluşturuldu ancak kalem durumları veya toplam hesaplamaları sırasında arka planda hata oluştu. Lütfen güncellemeleri kontrol ediniz.");
+                                });
+                        },
+                        error: function (oError) {
+                            sap.ui.core.BusyIndicator.hide();
+                            var sErrorMsg = that._extractErrorMessage(oError, "Daha önce tayin edilen kalem seçtiniz veya sunucu hatası oluştu, lütfen kontrol ediniz.");
+                            sap.m.MessageBox.error(sErrorMsg);
+                        }
                     });
+
                 },
                 error: function (oError) {
-                    var sErrorMsg = that._extractErrorMessage(oError, "Daha önce tayin edilen kalem seçtiniz veya işlem sırasında bir hata oluştu.");
-                    MessageBox.error(sErrorMsg);
+                    sap.ui.core.BusyIndicator.hide();
+                    sap.m.MessageBox.error("PaymentGroupAuth servisi okunurken hata oluştu. Lütfen bağlantınızı ve yetkilerinizi kontrol ediniz.");
                 }
             });
-
-
         },
-        _clearFiltersAndCloseDialog: function () {
-            // Önce filtreleri temizle
-            this._clearAllFilters();
 
-            // Sonra dialog'u kapat ve verileri temizle
+        ItemStatus: function () {
+            var oMainModel = this.oMainModel;
+            var aSelectedItems = oMainModel.getProperty("/SelectedItem");
+            var oModel = this.getView().getModel();
+            var that = this;
+
+            return new Promise(function (resolve, reject) {
+                var oGroupedItems = {};
+                aSelectedItems.forEach(function (item) {
+                    var sPayerCompany = item.Payercompany;
+                    if (!oGroupedItems[sPayerCompany]) {
+                        oGroupedItems[sPayerCompany] = [];
+                    }
+                    oGroupedItems[sPayerCompany].push(item);
+                });
+                oMainModel.setProperty("/oGroupedItems", oGroupedItems);
+
+                var aUniqueOrders = [...new Set(aSelectedItems.map(item => item.Paymentorder))];
+                var oGroupedResults = {};
+
+                // 1. Header Okumaları
+                var aReadPromises = aUniqueOrders.map(function (sPaymentorder) {
+                    return new Promise(function (res) {
+                        var sKeyPath = oModel.createKey("/Header", { Paymentorder: sPaymentorder });
+                        oModel.read(sKeyPath, {
+                            success: function (oData) {
+                                oGroupedResults[sPaymentorder] = Array.isArray(oData.results) ? oData.results : [oData];
+                                res();
+                            },
+                            error: function () {
+                                console.error("Paymentorder " + sPaymentorder + " için Header verisi alınamadı.");
+                                res();
+                            }
+                        });
+                    });
+                });
+
+                // 2. Items Sayılarını Al
+                var aItemCountPromises = aUniqueOrders.map(function (sPaymentorder) {
+                    return new Promise(function (res) {
+                        oModel.read("/Items", {
+                            filters: [new sap.ui.model.Filter("Paymentorder", sap.ui.model.FilterOperator.EQ, sPaymentorder)],
+                            success: function (oData) {
+                                var iItemCount = oData.results.length;
+                                var oItemCounts = oMainModel.getProperty("/ItemCounts");
+                                if (!oItemCounts) oItemCounts = {};
+                                oItemCounts[sPaymentorder] = iItemCount;
+                                oMainModel.setProperty("/ItemCounts", oItemCounts);
+                                res();
+                            },
+                            error: function () {
+                                console.error("Paymentorder " + sPaymentorder + " için kalem sayısı alınamadı.");
+                                res();
+                            }
+                        });
+                    });
+                });
+
+                var oSummaryPerCompany = {};
+                Object.entries(oGroupedItems).forEach(([sCompanyCode, aItems]) => {
+                    var fTotalAmount = aItems.reduce((sum, item) => sum + parseFloat(item.Amount ? item.Amount.toString().replace(/,/g, ".") : "0"), 0);
+                    oSummaryPerCompany[sCompanyCode] = { itemCount: aItems.length, totalAmount: fTotalAmount };
+                });
+                oMainModel.setProperty("/oSummaryPerCompany", oSummaryPerCompany);
+
+                // 3. Status Güncellemeleri
+                var aUpdatePromises = aSelectedItems.map(function (oItem) {
+                    return new Promise(function (res) {
+                        var sKeyPath = oModel.createKey("/Items", {
+                            Paymentorder: oItem.Paymentorder,
+                            Paymentline: oItem.Paymentline
+                        });
+
+                        oModel.read(sKeyPath, {
+                            success: function (oData, oResponse) {
+                                var sETag = oResponse.headers["etag"];
+                                var oPayload = {
+                                    Paymentorder: oItem.Paymentorder,
+                                    Paymentline: oItem.Paymentline,
+                                    Status: "40"
+                                };
+                                oModel.update(sKeyPath, oPayload, {
+                                    headers: { "If-Match": sETag },
+                                    success: function () {
+                                        res();
+                                    },
+                                    error: function () {
+                                        console.error("Status güncellemesi hatası: " + oItem.Paymentorder);
+                                        res();
+                                    }
+                                });
+                            },
+                            error: function () {
+                                console.error("ETag okuma hatası: " + oItem.Paymentorder);
+                                res();
+                            }
+                        });
+                    });
+                });
+
+                // Tüm işlemlerin birbirini beklemesi
+                Promise.all([...aReadPromises, ...aItemCountPromises, ...aUpdatePromises])
+                    .then(function () {
+                        that.TotalValues(aSelectedItems)
+                            .then(resolve)
+                            .catch(reject);
+                    })
+                    .catch(function (err) {
+                        reject(err);
+                    });
+            });
+        },
+
+        /**
+         * @description Tablo kayıtlarında oluşabilecek NaN hatalarını önleyip kalem değerlerini Header'a kaydeder.
+         * Developer: Oğuzhan Kenar
+         * Date: 2026-04-08
+         * @param {Array} aSelectedItems
+         * @returns {Promise} 
+         */
+        TotalValues: function (aSelectedItems) {
+            var oMainModel = this.oMainModel;
+            var oModel = this.getView().getModel();
+
+            return new Promise(function (resolve, reject) {
+                var BankValues = oMainModel.getProperty("/BankValues");
+
+                if (!BankValues || !BankValues.Paymentbatch) {
+                    reject(new Error("Ödeme paketi tanıtıcısı (Paymentbatch) modelde bulunamadı."));
+                    return;
+                }
+
+                var sPaymentbatch = BankValues.Paymentbatch;
+                var totalitem = aSelectedItems.length;
+                var formattedTotalItem = totalitem.toString();
+                var totalAmount = 0;
+
+                aSelectedItems.forEach(function (item) {
+                    var amountStr = item.Amount ? item.Amount.toString().replace(/,/g, ".") : "0";
+                    var parsedAmount = parseFloat(amountStr);
+
+                    if (!isNaN(parsedAmount)) {
+                        totalAmount += parsedAmount;
+                    }
+                });
+
+                var oNumberFormat = sap.ui.core.format.NumberFormat.getFloatInstance({
+                    groupingEnabled: true,
+                    groupingSeparator: ".",
+                    decimalSeparator: ",",
+                    minFractionDigits: 2,
+                    maxFractionDigits: 2
+                });
+
+                var formattedTotalAmountUI = oNumberFormat.format(totalAmount);
+
+                var oPayload = {
+                    TotalItem: formattedTotalItem,
+                    TotalAmount: formattedTotalAmountUI
+                };
+
+                var sPath = "/PYMBATCH_Bank(Paymentbatch='" + sPaymentbatch + "')";
+
+                oModel.update(sPath, oPayload, {
+                    success: function () {
+                        resolve();
+                    },
+                    error: function (oError) {
+                        console.error("TotalValues Update Error:", oError);
+                        reject(oError);
+                    }
+                });
+            });
+        },
+
+        _closeAndClearDialog: function () {
             if (this.pDialog) {
                 this.pDialog.close();
                 this.pDialog.destroy();
@@ -745,441 +746,24 @@ sap.ui.define([
             this.oMainModel.setProperty("/selectedPaymentType", []);
         },
 
-        // Yeni fonksiyon: Tüm filtreleri temizle
-        _clearAllFilters: function () {
-            var oModel = this.getView().getModel("mainModel");
-
-            // Orijinal veriyi geri yükle (eğer saklanmışsa)
-            var aAllData = oModel.getProperty("/AllData");
-            if (aAllData) {
-                oModel.setProperty("/I_HouseBankAccountStdVH", aAllData);
-            }
-
-            // Filtre input alanlarını temizle - bu kodda Fragment içinden çıkarmak için farklı yaklaşım
-            if (this._oValueHelpDialog) {
-                this._clearValueHelpFilters();
-            }
-
-            // Eğer timeout varsa temizle
-            if (this._filterTimeout) {
-                clearTimeout(this._filterTimeout);
-                this._filterTimeout = null;
-            }
+        _clearFiltersAndCloseDialog: function () {
+            this._clearAllFilters();
+            this._closeAndClearDialog();
         },
-        updateAllSelectedIbans: function () {
-            var that = this;
-            var oModel = this.getOwnerComponent().getModel();
-
-
-            // İlk adım: PYMBATCH_Bank tablosundan tüm Paymentbatch ve IBAN değerlerini oku
-            oModel.read("/PYMBATCH_Bank", {
-                success: function (oBankData) {
-                    if (!oBankData.results || oBankData.results.length === 0) {
-
-                        MessageBox.warning("PYMBATCH_Bank tablosunda kayıt bulunamadı.");
-                        return;
-                    }
-
-                    // Paymentbatch-IBAN eşleştirmelerini tut
-                    var aPaymentbatchIbanMap = [];
-                    oBankData.results.forEach(function (oBank) {
-                        if (oBank.Paymentbatch && oBank.IBAN) {
-                            aPaymentbatchIbanMap.push({
-                                Paymentbatch: oBank.Paymentbatch,
-                                IBAN: oBank.IBAN
-                            });
-                        }
-                    });
-
-                    console.log("Paymentbatch-IBAN eşleştirmeleri:", aPaymentbatchIbanMap);
-
-                    if (aPaymentbatchIbanMap.length === 0) {
-
-                        MessageBox.warning("PYMBATCH_Bank tablosunda geçerli Paymentbatch-IBAN eşleştirmesi bulunamadı.");
-                        return;
-                    }
-
-                    // İkinci adım: PYMBATCH_Line tablosundan Paymentbatch, Paymentorder, Paymentline eşleştirmelerini oku
-                    oModel.read("/PYMBATCH_Line", {
-                        success: function (oLineData) {
-                            if (!oLineData.results || oLineData.results.length === 0) {
-
-                                MessageBox.warning("PYMBATCH_Line tablosunda kayıt bulunamadı.");
-                                return;
-                            }
-
-                            // Paymentbatch -> [Paymentorder, Paymentline] eşleştirmelerini tut
-                            var aPaymentbatchOrderLineMap = [];
-                            oLineData.results.forEach(function (oLine) {
-                                if (oLine.Paymentbatch && oLine.Paymentorder && oLine.Paymentline) {
-                                    aPaymentbatchOrderLineMap.push({
-                                        Paymentbatch: oLine.Paymentbatch,
-                                        Paymentorder: oLine.Paymentorder,
-                                        Paymentline: oLine.Paymentline
-                                    });
-                                }
-                            });
-
-                            console.log("Paymentbatch-OrderLine eşleştirmeleri:", aPaymentbatchOrderLineMap);
-
-                            if (aPaymentbatchOrderLineMap.length === 0) {
-
-                                MessageBox.warning("PYMBATCH_Line tablosunda geçerli eşleştirme bulunamadı.");
-                                return;
-                            }
-
-
-                            // Üçüncü adım: Final eşleştirme listesi oluştur (Paymentorder, Paymentline, IBAN)
-                            var aFinalMapping = [];
-                            aPaymentbatchOrderLineMap.forEach(function (oOrderLine) {
-                                // Bu Paymentbatch için IBAN bul
-                                var oMatchingBank = aPaymentbatchIbanMap.find(function (oBank) {
-                                    return oBank.Paymentbatch === oOrderLine.Paymentbatch;
-                                });
-
-                                if (oMatchingBank && oOrderLine.Paymentorder && oOrderLine.Paymentline) {
-                                    aFinalMapping.push({
-                                        Paymentorder: String(oOrderLine.Paymentorder),  // String olarak bırak
-                                        Paymentline: oOrderLine.Paymentline,           // Sayısal değer olarak bırak
-                                        SelectedIban: oMatchingBank.IBAN
-                                    });
-                                }
-                            });
-
-                            console.log("Final eşleştirme listesi:", aFinalMapping);
-
-                            if (aFinalMapping.length === 0) {
-
-                                MessageBox.warning("Güncellenecek IBAN eşleştirmesi bulunamadı.");
-                                return;
-                            }
-
-                            // Onay kutusu göstermeden direkt olarak güncelleme işlemine devam et
-                            that.executeIbanUpdates(aFinalMapping);
-
-
-                        },
-                        error: function (oError) {
-
-                            console.error("PYMBATCH_Line tablosundan veri alınırken hata:", oError);
-                            MessageBox.error("PYMBATCH_Line tablosundan veri alınırken bir hata oluştu.");
-                        }
-                    });
-                },
-                error: function (oError) {
-
-                    console.error("PYMBATCH_Bank tablosundan veri alınırken hata:", oError);
-                    MessageBox.error("PYMBATCH_Bank tablosundan veri alınırken bir hata oluştu.");
-                }
-            });
-        },
-        executeIbanUpdates: function (aUpdates) {
-            var that = this;
-            var oModel = this.getOwnerComponent().getModel();
-
-            // Batch işlemi için hazırlık
-            oModel.setUseBatch(true);
-
-            // Busy indicator başlat
-
-
-            // Başarılı ve başarısız işlem sayaçları
-            var iSuccessCount = 0;
-            var iErrorCount = 0;
-            var aFailedItems = [];
-
-            // Tüm işlemleri izlemek için Promise dizisi
-            var aPromises = [];
-
-            // Her güncelleme için işlem yap
-            aUpdates.forEach(function (oUpdate) {
-                var oPromise = new Promise(function (resolve, reject) {
-                    // Key alanlarını kontrol et
-                    if (!oUpdate.Paymentorder || oUpdate.Paymentline === undefined || oUpdate.Paymentline === null) {
-                        console.error("Eksik key alanları:", oUpdate);
-                        iErrorCount++;
-                        aFailedItems.push({
-                            item: oUpdate,
-                            error: "Paymentorder veya Paymentline eksik"
-                        });
-                        resolve();
-                        return;
-                    }
-
-                    // Item path
-                    var sItemPath = "/Items(Paymentorder='" + oUpdate.Paymentorder + "',Paymentline=" + oUpdate.Paymentline + ")";
-
-                    // Önce kaydı oku ve ETag'i al
-                    oModel.read(sItemPath, {
-                        success: function (oData, oResponse) {
-                            // ETag'i response header'dan al
-                            var sETag = oResponse.headers["etag"] || "*";
-
-                            // Güncelleme verisi
-                            var oUpdateData = {
-                                SelectedIban: oUpdate.SelectedIban,
-                                Paymentorder: oUpdate.Paymentorder,
-                                Paymentline: oUpdate.Paymentline
-
-                            };
-
-                            // ETag ile güncelleme yap
-                            oModel.update(sItemPath, oUpdateData, {
-                                headers: {
-                                    "If-Match": sETag
-                                },
-                                success: function () {
-                                    iSuccessCount++;
-                                    resolve();
-                                },
-                                error: function (oError) {
-                                    console.error("Kayıt güncellenirken hata:", oError, "Path:", sItemPath, "ETag:", sETag);
-                                    iErrorCount++;
-                                    aFailedItems.push({
-                                        item: oUpdate,
-                                        path: sItemPath,
-                                        error: "Kayıt güncellenirken hata oluştu: " + (oError.message || oError.statusText || "Bilinmeyen hata")
-                                    });
-                                    resolve(); // Hata olsa da Promise'i çözümlüyoruz ki tüm işlemleri bekleyebilelim
-                                }
-                            });
-                        },
-                        error: function (oError) {
-                            console.error("Kayıt okunurken hata:", oError, "Path:", sItemPath);
-                            iErrorCount++;
-                            aFailedItems.push({
-                                item: oUpdate,
-                                path: sItemPath,
-                                error: "Kayıt okunurken hata oluştu: " + (oError.message || oError.statusText || "Bilinmeyen hata")
-                            });
-                            resolve(); // Hata olsa da Promise'i çözümlüyoruz
-                        }
-                    });
-                });
-
-                aPromises.push(oPromise);
-            });
-
-            // Tüm işlemler tamamlandığında
-            Promise.all(aPromises).then(function () {
-                // Busy indicator'ı kapat
-
-
-            }).catch(function (oError) {
-                BusyIndicator.hide();
-                console.error("Güncelleme işlemi sırasında beklenmeyen hata:", oError);
-                MessageBox.error("Güncelleme işlemi sırasında beklenmeyen bir hata oluştu.");
-            });
-        },
-        ItemStatus: function () {
-            var oMainModel = this.oMainModel;
-            var aSelectedItems = oMainModel.getProperty("/SelectedItem"); // Veriyi modelden doğru aldığından emin ol
-            var oModel = this.getView().getModel();
-            var that = this;
-
-            // 1. Payercompany bazlı grupla
-            var oGroupedItems = {};
-            aSelectedItems.forEach(function (item) {
-                var sPayerCompany = item.Payercompany;
-                if (!oGroupedItems[sPayerCompany]) {
-                    oGroupedItems[sPayerCompany] = [];
-                }
-                oGroupedItems[sPayerCompany].push(item);
-            });
-            oMainModel.setProperty("/oGroupedItems", oGroupedItems);
-
-            // Benzersiz paymentorder’ları al
-            var aUniqueOrders = [...new Set(aSelectedItems.map(item => item.Paymentorder))];
-
-            // 2. Header entity’sinden veri oku
-            var oGroupedResults = {};
-            var aReadPromises = aUniqueOrders.map(function (sPaymentorder) {
-                return new Promise(function (resolve, reject) {
-                    var sKeyPath = oModel.createKey("/Header", { Paymentorder: sPaymentorder });
-
-                    oModel.read(sKeyPath, {
-                        success: function (oData) {
-                            var aItems = Array.isArray(oData.results) ? oData.results : [oData];
-                            oGroupedResults[sPaymentorder] = aItems;
-                            resolve();
-                        },
-                        error: function () {
-                            // Hata olsa bile resolve ediyoruz ki Promise.all patlamasın, logluyoruz.
-                            console.error("Paymentorder " + sPaymentorder + " için Header verisi alınamadı.");
-                            resolve();
-                        }
-                    });
-                });
-            });
-
-            // 3. Header'dan sonra Items entity'sinden kalem sayısını al
-            var aItemCountPromises = aUniqueOrders.map(function (sPaymentorder) {
-                return new Promise(function (resolve, reject) {
-                    oModel.read("/Items", {
-                        filters: [new sap.ui.model.Filter("Paymentorder", sap.ui.model.FilterOperator.EQ, sPaymentorder)],
-                        success: function (oData) {
-                            var iItemCount = oData.results.length;
-                            if (!oMainModel.getProperty("/ItemCounts")) {
-                                oMainModel.setProperty("/ItemCounts", {});
-                            }
-                            var oItemCounts = oMainModel.getProperty("/ItemCounts");
-                            oItemCounts[sPaymentorder] = iItemCount;
-                            oMainModel.setProperty("/ItemCounts", oItemCounts);
-                            resolve();
-                        },
-                        error: function () {
-                            console.error("Paymentorder " + sPaymentorder + " için kalem sayısı alınamadı.");
-                            resolve();
-                        }
-                    });
-                });
-            });
-
-            // 4. Özet bilgileri hesapla
-            var oSummaryPerCompany = {};
-            Object.entries(oGroupedItems).forEach(([sCompanyCode, aItems]) => {
-                var fTotalAmount = aItems.reduce((sum, item) => sum + parseFloat(item.Amount || "0"), 0);
-                oSummaryPerCompany[sCompanyCode] = {
-                    itemCount: aItems.length,
-                    totalAmount: fTotalAmount
-                };
-            });
-            oMainModel.setProperty("/oSummaryPerCompany", oSummaryPerCompany);
-
-            // 5. Status güncelle
-            var aUpdatePromises = aSelectedItems.map(function (oItem) {
-                return new Promise(function (resolve, reject) {
-                    var sKeyPath = oModel.createKey("/Items", {
-                        Paymentorder: oItem.Paymentorder,
-                        Paymentline: oItem.Paymentline
-                    });
-
-                    // Önce ETag almak için okuyoruz (Concurrency control)
-                    oModel.read(sKeyPath, {
-                        success: function (oData, oResponse) {
-                            // DİKKAT: Buradaki that.TotalValues(aSelectedItems); SİLİNDİ.
-
-                            var sETag = oResponse.headers["etag"];
-                            var oPayload = {
-                                Paymentorder: oItem.Paymentorder,
-                                Paymentline: oItem.Paymentline,
-                                Status: "40"
-                            };
-
-                            oModel.update(sKeyPath, oPayload, {
-                                headers: {
-                                    "If-Match": sETag
-                                },
-                                success: function () {
-                                    resolve(); // Sadece resolve ediyoruz.
-                                },
-                                error: function () {
-                                    // Bireysel hatalar tüm akışı durdurmasın
-                                    console.error("Status güncellemesi hatası: " + oItem.Paymentorder);
-                                    resolve();
-                                }
-                            });
-                        },
-                        error: function () {
-                            console.error("ETag okuma hatası: " + oItem.Paymentorder);
-                            resolve();
-                        }
-                    });
-                });
-            });
-
-            // 6. Tüm işlemler bittiğinde
-            Promise.all([...aReadPromises, ...aItemCountPromises, ...aUpdatePromises])
-                .then(function () {
-                    // DİKKAT: TotalValues BURADA çağrılmalı.
-                    // Böylece tüm kalemlerin statüsü '40' olduktan sonra Header tablosuna tek bir update atılır.
-                    that.TotalValues(aSelectedItems);
-
-                    console.log("Gruplanmış Veriler:", oGroupedResults);
-                    console.log("Kalem Sayıları:", oMainModel.getProperty("/ItemCounts"));
-                })
-                .catch(function (err) {
-                    console.error(err);
-                    MessageBox.error("İşlemler sırasında beklenmedik bir hata oluştu.");
-                });
-        },
-        TotalValues: function (aSelectedItems) {
-            var oMainModel = this.oMainModel;
-            // var aSelectedItems = oMainModel.getProperty("/SelectedItems");
-            var BankValues = oMainModel.getProperty("/BankValues");
-            var sPaymentbatch = BankValues.Paymentbatch;
-            var oModel = this.getView().getModel();
-
-            var totalitem = aSelectedItems.length;
-            var formattedTotalItem = totalitem.toString()
-
-            var totalAmount = 0;
-
-            // Toplamı hesapla (string veriyi float'a dönüştür ve topla)
-            aSelectedItems.forEach(function (oItem) {
-                if (oItem.Amount) {
-                    // Amount değerini virgül yerine nokta kullanarak sayıya çevir
-                    var itemAmount = parseFloat(oItem.Amount.replace(",", "."));
-                    totalAmount += itemAmount;
-                }
-            });
-            var formattedTotalAmount = totalAmount.toLocaleString("de-DE", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-            });
-
-
-            var sKeyPath = oModel.createKey("/PYMBATCH_Bank", {
-                Paymentbatch: sPaymentbatch,
-            });
-
-            oModel.read(sKeyPath, {
-                success: function (oData, oResponse) {
-                    // var sETag = oResponse.headers["etag"];
-
-                    var oPayload = {
-                        Paymentbatch: BankValues.Paymentbatch,
-                        TotalItem: formattedTotalItem,
-                        TotalAmount: formattedTotalAmount
-                    };
-
-                    oModel.update(sKeyPath, oPayload, {
-                        // headers: {
-                        //     "If-Match": sETag
-                        // },
-                        success: function () {
-                        },
-                        error: function () {
-                            MessageBox.error("Status güncellemesi sırasında bir hata oluştu.");
-                        }
-                    });
-                },
-                error: function () {
-                    MessageBox.error("ETag alınırken bir hata oluştu.");
-                }
-            });
-
-        },
-        _closeAndClearDialog: function () {
-            if (this.pDialog) {
-                this.pDialog.close();
-                this.pDialog.destroy(); // Bu satırı ekleyin
-                this.pDialog = null;     // Bu satırı ekleyin
-            }
-
-            this.oMainModel.setProperty("/selectedBankAccount", {});
-            this.oMainModel.setProperty("/SelectedItems", []);
-            this.oMainModel.setProperty("/selectedPaymentType", []);
-        },
-
-
 
         onCloseValueHelpDialog: function () {
+            this._oValueHelpDialogPayment.close();
+            this._clearValueHelpFilters();
+        },
+
+        onCloseValueHelpDialogs: function () {
             this._oValueHelpDialog.close();
+            this._clearValueHelpFilters();
         },
 
         onCloseDialog: function () {
             this.pDialog.close();
+            this._clearValueHelpFilters();
         },
 
         onTabSelect: function (oEvent) {
@@ -1187,18 +771,99 @@ sap.ui.define([
             var oModel = this.getModel("viewModel");
 
             if (sSelectedKey === "tab0") {
-                oModel.setProperty("/assignButtonEnabled", false); // Birinci sekme için inaktif
+                oModel.setProperty("/assignButtonEnabled", false);
             } else {
-                oModel.setProperty("/assignButtonEnabled", true); // Diğer sekmeler için aktif
+                oModel.setProperty("/assignButtonEnabled", true);
             }
         },
+
+        onApplyFilters: function (oEvent) {
+            var oModel = this.getView().getModel("mainModel");
+
+            var aAllData = oModel.getProperty("/AllData");
+            if (!aAllData) {
+                aAllData = oModel.getProperty("/I_HouseBankAccountStdVH");
+                oModel.setProperty("/AllData", aAllData);
+            }
+            var normalizeText = function (text) {
+                if (!text) return "";
+                return text
+                    .toUpperCase()
+                    .replace(/İ/g, 'I')
+                    .replace(/I/g, 'I')
+                    .replace(/Ş/g, 'S')
+                    .replace(/Ğ/g, 'G')
+                    .replace(/Ü/g, 'U')
+                    .replace(/Ö/g, 'O')
+                    .replace(/Ç/g, 'C');
+            };
+
+            var sCurrency = normalizeText(sap.ui.getCore().byId("currencyFilter") ? sap.ui.getCore().byId("currencyFilter").getValue() : "");
+            var sIban = normalizeText(sap.ui.getCore().byId("ibanFilter") ? sap.ui.getCore().byId("ibanFilter").getValue() : "");
+            var sCompanyCode = normalizeText(sap.ui.getCore().byId("companyCodeFilter") ? sap.ui.getCore().byId("companyCodeFilter").getValue() : "");
+            var sCompanyName = normalizeText(sap.ui.getCore().byId("companyNameFilter") ? sap.ui.getCore().byId("companyNameFilter").getValue() : "");
+            var sAccountName = normalizeText(sap.ui.getCore().byId("accountNameFilter") ? sap.ui.getCore().byId("accountNameFilter").getValue() : "");
+            var sAccountNumber = normalizeText(sap.ui.getCore().byId("accountNumberFilter") ? sap.ui.getCore().byId("accountNumberFilter").getValue() : "");
+            var sBankCode = normalizeText(sap.ui.getCore().byId("bankCodeFilter") ? sap.ui.getCore().byId("bankCodeFilter").getValue() : "");
+            var sBankName = normalizeText(sap.ui.getCore().byId("bankNameFilter") ? sap.ui.getCore().byId("bankNameFilter").getValue() : "");
+
+            var aFilteredData = aAllData.filter(function (item) {
+                return (
+                    (!sIban || normalizeText(item.IBAN).includes(sIban)) &&
+                    (!sCurrency || normalizeText(item.BankAccountCurrency).includes(sCurrency)) &&
+                    (!sCompanyCode || normalizeText(item.CompanyCode).includes(sCompanyCode)) &&
+                    (!sCompanyName || normalizeText(item.CompanyCodeName).includes(sCompanyName)) &&
+                    (!sAccountName || normalizeText(item.BankAccountDescription).includes(sAccountName)) &&
+                    (!sAccountNumber || normalizeText(item.BankAccountNumber).includes(sAccountNumber)) &&
+                    (!sBankCode || normalizeText(item.BankNumber).includes(sBankCode)) &&
+                    (!sBankName || normalizeText(item.BankName).includes(sBankName))
+                );
+            });
+
+            oModel.setProperty("/I_HouseBankAccountStdVH", aFilteredData);
+        },
+
+        _resetDialogData: function () {
+            this.oMainModel.setProperty("/selectedBankAccount", {});
+            this.oMainModel.setProperty("/selectedPaymentType", []);
+            this.oMainModel.setProperty("/selectedPaymentDate", "");
+            this._clearAllFilters();
+        },
+
+        onInputToUpperCase: function (oEvent) {
+            var oInput = oEvent.getSource();
+            var sValue = oInput.getValue().toUpperCase();
+            oInput.setValue(sValue);
+        },
+
+        hideBusyIndicator: function () {
+            BusyIndicator.hide();
+        },
+
+        showBusyIndicator: function (iDuration, iDelay) {
+            BusyIndicator.show(iDelay);
+            if (iDuration && iDuration > 0) {
+                if (this._sTimeoutId) {
+                    clearTimeout(this._sTimeoutId);
+                    this._sTimeoutId = null;
+                }
+                this._sTimeoutId = setTimeout(
+                    function () {
+                        this.hideBusyIndicator();
+                    }.bind(this),
+                    iDuration
+                );
+            }
+        },
+
         onTopluEtkinlestir: function (oEvent) {
             var oExtensionAPI = this.extensionAPI;
             var aContexts = oExtensionAPI.getSelectedContexts();
             var oModel = this.getView().getModel();
+            var that = this;
 
             if (!aContexts || aContexts.length === 0) {
-                MessageToast.show("Lütfen etkinleştirmek istediğiniz kaydı seçin.");
+                sap.m.MessageToast.show("Lütfen etkinleştirmek istediğiniz kaydı seçin.");
                 return;
             }
 
@@ -1208,7 +873,7 @@ sap.ui.define([
             }
 
             var sAuthPath = oModel.createKey("/Button", {
-                Username: sUsername  // Buradaki "Username" kısmını gerçek key property adıyla değiştirin
+                Username: sUsername
             });
 
             oExtensionAPI.securedExecution(function () {
@@ -1216,113 +881,88 @@ sap.ui.define([
 
                     oModel.read(sAuthPath, {
                         success: function (oData) {
-                            var sTopluEtkinlestirStatus = oData.OPYTopluEtkinlestir ? oData.OPYTopluEtkinlestir.toUpperCase() : "";
 
-                            if (sTopluEtkinlestirStatus.includes("VAR")) {
+                            if (oData.OPYTopluEtkinlestir === true) {
 
                                 oExtensionAPI.invokeActions("active", aContexts)
                                     .then(function () {
-
                                         aContexts.forEach(function (oContext) {
                                             var sPaymentbatch = oContext.getProperty("Paymentbatch");
                                             that._createUserLog(oModel, sPaymentbatch, sUsername, "TOPLU_ETKINLESTIRILDI");
                                         });
-
                                         oExtensionAPI.refreshTable();
                                         resolve();
                                     })
                                     .catch(function (oError) {
-                                        MessageBox.error("İşlem sırasında bir backend hatası oluştu. Lütfen tekrar deneyiniz.");
+                                        sap.m.MessageBox.error("İşlem sırasında bir backend hatası oluştu. Lütfen tekrar deneyiniz.");
                                         reject(oError);
                                     });
 
                             } else {
-                                MessageBox.error("Bu işlemi gerçekleştirmek için 'Toplu Etkinleştir' yetkiniz bulunmamaktadır.");
+                                sap.m.MessageBox.error("Bu işlemi gerçekleştirmek için 'Toplu Etkinleştir' yetkiniz bulunmamaktadır.");
                                 reject();
                             }
                         },
                         error: function (oError) {
-                            var sErrorMsg = "Yetki kontrolü yapılamadı. Kullanıcı yetki matrisinde tanımlı olmayabilir.";
-
-                            try {
-                                var oParsedError = JSON.parse(oError.responseText);
-                                sErrorMsg = oParsedError.error.message.value || sErrorMsg;
-                            } catch (e) {
-                                // JSON parse edilemezse default hata mesajında kal
-                            }
-
-                            MessageBox.error(sErrorMsg);
+                            sap.m.MessageBox.error("Kullanıcı yetki tablosunda bulunamadı. Bu işlemi gerçekleştirmek için yetkiniz bulunmamaktadır.");
                             reject(oError);
                         }
                     });
                 });
             });
         },
-        onDeleteButton: function () {
 
+        onDeleteButton: function () {
             var oModel = this.getView().getModel();
             var aContexts = this.extensionAPI.getSelectedContexts();
             var that = this;
 
             if (!aContexts.length) {
-                MessageBox.warning("Lütfen silmek için en az bir öğe seçin.");
+                sap.m.MessageBox.warning("Lütfen silmek için en az bir öğe seçin.");
                 return;
             }
 
-            // Fiori Launchpad üzerinden aktif kullanıcıyı alıyoruz
             var sUsername = "";
             if (sap.ushell && sap.ushell.Container) {
                 sUsername = sap.ushell.Container.getUser().getFullName();
             }
 
             var sAuthPath = oModel.createKey("/Button", {
-                Username: sUsername  // Buradaki "Username" kısmını gerçek key property adıyla değiştirin
+                Username: sUsername
             });
 
-            // Yetki Tablosundan Kullanıcıyı Oku
             oModel.read(sAuthPath, {
                 success: function (oData) {
-                    var sTalimatSilStatus = oData.OPYTalimatSil ? oData.OPYTalimatSil.toUpperCase() : "";
 
-                    if (!sTalimatSilStatus.includes("VAR")) {
-                        MessageBox.error("Bu işlemi gerçekleştirmek için 'Sil' yetkiniz bulunmamaktadır.");
-                        return;
-                    }
+                    if (oData.OPYTalimatSil === true) {
 
-                    // Kullanıcı yetkiliyse silme işlemine devam et
-                    // Önce `Item` tablosundaki `Status` alanını güncelle
-                    var aBatches = aContexts.map(oContext => oContext.getObject().Paymentbatch);
+                        var aBatches = aContexts.map(oContext => oContext.getObject().Paymentbatch);
 
-                    that.updateItemStatus(aBatches)
-                        .then(() => {
-                            console.log("Status güncellemeleri tamamlandı, şimdi silme işlemi başlatılıyor.");
-                            return that.deleteBatchData(aBatches); // Silme işlemi başlat
-                        })
-                        .then(() => {
-                            aBatches.forEach(function (sBatch) {
-                                that._createUserLog(oModel, sBatch, sUsername, "SILINDI");
+                        that.updateItemStatus(aBatches)
+                            .then(() => {
+                                console.log("Status güncellemeleri tamamlandı, şimdi silme işlemi başlatılıyor.");
+                                return that.deleteBatchData(aBatches);
+                            })
+                            .then(() => {
+                                aBatches.forEach(function (sBatch) {
+                                    that._createUserLog(oModel, sBatch, sUsername, "SILINDI");
+                                });
+                                sap.m.MessageBox.success("Seçilen kalemler başarıyla güncellendi ve silindi.");
+                            })
+                            .catch(error => {
+                                console.error("Hata oluştu:", error);
                             });
-                            MessageBox.success("Seçilen kalemler başarıyla güncellendi ve silindi.");
-                        })
-                        .catch(error => {
-                            console.error("Hata oluştu:", error);
-                            // MessageBox.error("İşlem sırasında bir hata oluştu.");
-                        });
+
+                    } else {
+                        sap.m.MessageBox.error("Bu işlemi gerçekleştirmek için 'Sil' yetkiniz bulunmamaktadır.");
+                    }
                 },
                 error: function (oError) {
-                    var sErrorMsg = "Yetki kontrolü yapılamadı. Kullanıcı yetki matrisinde tanımlı olmayabilir.";
-
-                    try {
-                        var oParsedError = JSON.parse(oError.responseText);
-                        sErrorMsg = oParsedError.error.message.value || sErrorMsg;
-                    } catch (e) {
-                        // JSON parse edilemezse default hata mesajında kal
-                    }
-
-                    MessageBox.error(sErrorMsg);
+                    sap.m.MessageBox.error("Kullanıcı yetki tablosunda bulunamadı. Bu işlemi gerçekleştirmek için yetkiniz bulunmamaktadır.");
                 }
             });
         },
+
         updateItemStatus: function (paymentBatches) {
             var oModel = this.getView().getModel();
             var that = this;
@@ -1359,7 +999,7 @@ sap.ui.define([
 
                     if (flatList.length === 0) {
                         console.warn("Hiçbir güncellenecek kayıt bulunamadı, işlem iptal ediliyor.");
-                        return Promise.resolve(); // Eğer güncellenecek bir şey yoksa boş bir Promise döndür
+                        return Promise.resolve();
                     }
 
                     let updatePromises = flatList.map(function (order) {
@@ -1407,6 +1047,7 @@ sap.ui.define([
                     return Promise.all(updatePromises);
                 });
         },
+
         deleteBatchData: function (paymentBatches) {
             var that = this;
             this.updateBankTable(paymentBatches)
@@ -1420,17 +1061,13 @@ sap.ui.define([
                 })
                 .catch(error => {
                     console.error("Hata oluştu:", error);
-                    // MessageBox.error("İşlem sırasında bir hata oluştu.");
                 });
         },
 
         updateBankTable: function (paymentBatches) {
             var oModel = this.getView().getModel();
+            var sPath = "/PYMBATCH_Bank('" + paymentBatches + "')";
 
-            var oModel = this.getView().getModel(); // OData Model'ini al
-            var sPath = "/PYMBATCH_Bank('" + paymentBatches + "')"; // OData'daki ilgili kayıt yolu
-
-            // Kullanıcıdan onay almak için bir MessageBox aç
             sap.m.MessageBox.confirm("Bu kaydı silmek istediğinizden emin misiniz?", {
                 actions: [sap.m.MessageBox.Action.YES, sap.m.MessageBox.Action.NO],
                 onClose: function (oAction) {
@@ -1438,11 +1075,6 @@ sap.ui.define([
                         oModel.remove(sPath, {
                             success: function () {
                                 sap.m.MessageToast.show("Kayıt başarıyla silindi.");
-                                var sUser = "";
-                                if (sap.ushell && sap.ushell.Container && sap.ushell.Container.getUser) {
-                                    sUser = sap.ushell.Container.getUser().getFullName() || sap.ushell.Container.getUser().getId();
-                                }
-                                that._createUserLog(oModel, paymentBatches, sUser, "SILINDI");
                             },
                             error: function (oError) {
                                 sap.m.MessageBox.error("Silme işlemi sırasında hata oluştu!");
@@ -1452,8 +1084,173 @@ sap.ui.define([
                 }
             });
         },
+
+        updateAllSelectedIbans: function () {
+            var that = this;
+            var oModel = this.getOwnerComponent().getModel();
+
+            oModel.read("/PYMBATCH_Bank", {
+                success: function (oBankData) {
+                    if (!oBankData.results || oBankData.results.length === 0) {
+                        MessageBox.warning("PYMBATCH_Bank tablosunda kayıt bulunamadı.");
+                        return;
+                    }
+
+                    var aPaymentbatchIbanMap = [];
+                    oBankData.results.forEach(function (oBank) {
+                        if (oBank.Paymentbatch && oBank.IBAN) {
+                            aPaymentbatchIbanMap.push({
+                                Paymentbatch: oBank.Paymentbatch,
+                                IBAN: oBank.IBAN
+                            });
+                        }
+                    });
+
+                    if (aPaymentbatchIbanMap.length === 0) {
+                        MessageBox.warning("PYMBATCH_Bank tablosunda geçerli Paymentbatch-IBAN eşleştirmesi bulunamadı.");
+                        return;
+                    }
+
+                    oModel.read("/PYMBATCH_Line", {
+                        success: function (oLineData) {
+                            if (!oLineData.results || oLineData.results.length === 0) {
+                                MessageBox.warning("PYMBATCH_Line tablosunda kayıt bulunamadı.");
+                                return;
+                            }
+
+                            var aPaymentbatchOrderLineMap = [];
+                            oLineData.results.forEach(function (oLine) {
+                                if (oLine.Paymentbatch && oLine.Paymentorder && oLine.Paymentline) {
+                                    aPaymentbatchOrderLineMap.push({
+                                        Paymentbatch: oLine.Paymentbatch,
+                                        Paymentorder: oLine.Paymentorder,
+                                        Paymentline: oLine.Paymentline
+                                    });
+                                }
+                            });
+
+                            if (aPaymentbatchOrderLineMap.length === 0) {
+                                MessageBox.warning("PYMBATCH_Line tablosunda geçerli eşleştirme bulunamadı.");
+                                return;
+                            }
+
+                            var aFinalMapping = [];
+                            aPaymentbatchOrderLineMap.forEach(function (oOrderLine) {
+                                var oMatchingBank = aPaymentbatchIbanMap.find(function (oBank) {
+                                    return oBank.Paymentbatch === oOrderLine.Paymentbatch;
+                                });
+
+                                if (oMatchingBank && oOrderLine.Paymentorder && oOrderLine.Paymentline) {
+                                    aFinalMapping.push({
+                                        Paymentorder: String(oOrderLine.Paymentorder),
+                                        Paymentline: oOrderLine.Paymentline,
+                                        SelectedIban: oMatchingBank.IBAN
+                                    });
+                                }
+                            });
+
+                            if (aFinalMapping.length === 0) {
+                                MessageBox.warning("Güncellenecek IBAN eşleştirmesi bulunamadı.");
+                                return;
+                            }
+
+                            that.executeIbanUpdates(aFinalMapping);
+
+                        },
+                        error: function (oError) {
+                            console.error("PYMBATCH_Line tablosundan veri alınırken hata:", oError);
+                            MessageBox.error("PYMBATCH_Line tablosundan veri alınırken bir hata oluştu.");
+                        }
+                    });
+                },
+                error: function (oError) {
+                    console.error("PYMBATCH_Bank tablosundan veri alınırken hata:", oError);
+                    MessageBox.error("PYMBATCH_Bank tablosundan veri alınırken bir hata oluştu.");
+                }
+            });
+        },
+
+        executeIbanUpdates: function (aUpdates) {
+            var that = this;
+            var oModel = this.getOwnerComponent().getModel();
+
+            oModel.setUseBatch(true);
+
+            var iSuccessCount = 0;
+            var iErrorCount = 0;
+            var aFailedItems = [];
+            var aPromises = [];
+
+            aUpdates.forEach(function (oUpdate) {
+                var oPromise = new Promise(function (resolve, reject) {
+                    if (!oUpdate.Paymentorder || oUpdate.Paymentline === undefined || oUpdate.Paymentline === null) {
+                        console.error("Eksik key alanları:", oUpdate);
+                        iErrorCount++;
+                        aFailedItems.push({
+                            item: oUpdate,
+                            error: "Paymentorder veya Paymentline eksik"
+                        });
+                        resolve();
+                        return;
+                    }
+
+                    var sItemPath = "/Items(Paymentorder='" + oUpdate.Paymentorder + "',Paymentline=" + oUpdate.Paymentline + ")";
+
+                    oModel.read(sItemPath, {
+                        success: function (oData, oResponse) {
+                            var sETag = oResponse.headers["etag"] || "*";
+
+                            var oUpdateData = {
+                                SelectedIban: oUpdate.SelectedIban,
+                                Paymentorder: oUpdate.Paymentorder,
+                                Paymentline: oUpdate.Paymentline
+                            };
+
+                            oModel.update(sItemPath, oUpdateData, {
+                                headers: {
+                                    "If-Match": sETag
+                                },
+                                success: function () {
+                                    iSuccessCount++;
+                                    resolve();
+                                },
+                                error: function (oError) {
+                                    console.error("Kayıt güncellenirken hata:", oError, "Path:", sItemPath, "ETag:", sETag);
+                                    iErrorCount++;
+                                    aFailedItems.push({
+                                        item: oUpdate,
+                                        path: sItemPath,
+                                        error: "Kayıt güncellenirken hata oluştu: " + (oError.message || oError.statusText || "Bilinmeyen hata")
+                                    });
+                                    resolve();
+                                }
+                            });
+                        },
+                        error: function (oError) {
+                            console.error("Kayıt okunurken hata:", oError, "Path:", sItemPath);
+                            iErrorCount++;
+                            aFailedItems.push({
+                                item: oUpdate,
+                                path: sItemPath,
+                                error: "Kayıt okunurken hata oluştu: " + (oError.message || oError.statusText || "Bilinmeyen hata")
+                            });
+                            resolve();
+                        }
+                    });
+                });
+
+                aPromises.push(oPromise);
+            });
+
+            Promise.all(aPromises).then(function () {
+            }).catch(function (oError) {
+                BusyIndicator.hide();
+                console.error("Güncelleme işlemi sırasında beklenmeyen hata:", oError);
+                MessageBox.error("Güncelleme işlemi sırasında beklenmeyen bir hata oluştu.");
+            });
+        },
+
         onFilterChange: function (oEvent) {
-            // Küçük bir gecikme ekleyerek çok sık filtreleme yapmayı önle
             if (this._filterTimeout) {
                 clearTimeout(this._filterTimeout);
             }
@@ -1461,36 +1258,47 @@ sap.ui.define([
             var that = this;
             this._filterTimeout = setTimeout(function () {
                 that.onApplyFilters();
-            }, 300); // 300ms gecikme
+            }, 300);
         },
-        onValueHelpPaymentGroup: function (oEvent) {
-            var oView = this.getView();
-            var oInput = oEvent.getSource();
 
-            if (!this._pPaymentGroupDialog) {
-                this._pPaymentGroupDialog = Fragment.load({
-                    id: oView.getId(),
-                    name: "com/erenho/project/ext/fragment/PaymentGroupValueHelp",
-                    controller: this
-                }).then(function (oDialog) {
-                    oView.addDependent(oDialog);
-                    return oDialog;
-                }.bind(this)).catch(function (oError) {
-                    MessageBox.error("Dialog bileşeni yüklenirken sistemsel bir hata oluştu.", {
-                        title: "Hata",
-                        details: oError.message || oError
-                    });
-                }.bind(this));
+        _clearAllFilters: function () {
+            var oModel = this.getView().getModel("mainModel");
+
+            var aAllData = oModel.getProperty("/AllData");
+            if (aAllData) {
+                oModel.setProperty("/I_HouseBankAccountStdVH", aAllData);
             }
 
-            this._pPaymentGroupDialog.then(function (oDialog) {
-                var oBinding = oDialog.getBinding("items");
-                if (oBinding) {
-                    oBinding.filter([]);
-                }
-                oDialog.open();
+            if (this._oValueHelpDialog) {
+                this._clearValueHelpFilters();
+            }
+
+            if (this._filterTimeout) {
+                clearTimeout(this._filterTimeout);
+                this._filterTimeout = null;
+            }
+        },
+
+        _clearValueHelpFilters: function () {
+            var oModel = this.getView().getModel("mainModel");
+
+            var aAllData = oModel.getProperty("/AllData");
+            if (aAllData) {
+                oModel.setProperty("/I_HouseBankAccountStdVH", aAllData);
+            }
+
+            var oDialog = this._oValueHelpDialog;
+            if (!oDialog) return;
+
+            var aInputs = oDialog.findAggregatedObjects(true, function (oControl) {
+                return oControl.isA("sap.m.Input") || oControl.isA("sap.m.ComboBox");
+            });
+
+            aInputs.forEach(function (oInput) {
+                oInput.setValue("");
             });
         },
+
         _createUserLog: function (oModel, sPaymentOrderOrBatch, sUsername, sLogAction) {
             var finalPaymentOrder = (sPaymentOrderOrBatch && sPaymentOrderOrBatch !== "") ? String(sPaymentOrderOrBatch) : "99999";
 
@@ -1513,66 +1321,6 @@ sap.ui.define([
                     console.error("Log oluşturulamadı:", err);
                 }
             });
-        },
-
-        onValueHelpSearchPaymentGroup: function (oEvent) {
-            var sValue = oEvent.getParameter("value");
-            var oFilter = new Filter({
-                filters: [
-                    new Filter("Paymentgroup", FilterOperator.Contains, sValue),
-                    new Filter("Companycode", FilterOperator.Contains, sValue)
-                ],
-                and: false
-            });
-
-            var oBinding = oEvent.getSource().getBinding("items");
-
-            try {
-                oBinding.filter([oFilter]);
-            } catch (oError) {
-                MessageBox.error("Filtreleme sırasında bir hata oluştu. Lütfen tekrar deneyin.");
-            }
-        },
-
-        /**
-         * @description Arama yardımından bir değer seçildiğinde Input alanına aktarır.
-         * Developer: Oğuzhan Kenar
-         * Date: 2026-02-23
-         * @param {sap.ui.base.Event} oEvent
-         */
-        onValueHelpConfirmPaymentGroup: function (oEvent) {
-            var oSelectedItem = oEvent.getParameter("selectedItem");
-            var oInput = this.byId("paymentGroupInput");
-
-            if (oSelectedItem) {
-                // Şirket kodu değil, sadece Ödeme Grubu (Title) değerini alıyoruz
-                var sTitle = oSelectedItem.getTitle();
-
-                oInput.setValue(sTitle);
-
-                // DÜZELTME: SmartFilterBar'ın filtreyi algılaması için change eventini tetikliyoruz
-                oInput.fireChange({ value: sTitle });
-
-                sap.m.MessageToast.show("Seçim başarıyla uygulandı.");
-            }
-
-            var oBinding = oEvent.getSource().getBinding("items");
-            if (oBinding) {
-                oBinding.filter([]);
-            }
-        },
-
-        /**
-         * @description Arama yardımı iptal edildiğinde filtreyi temizler.
-         * Developer: Oğuzhan Kenar
-         * Date: 2026-02-23
-         * @param {sap.ui.base.Event} oEvent
-         */
-        onValueHelpClosePaymentGroup: function (oEvent) {
-            var oBinding = oEvent.getSource().getBinding("items");
-            if (oBinding) {
-                oBinding.filter([]);
-            }
         },
 
         _extractErrorMessage: function (oError, sDefaultMsg) {
@@ -1612,6 +1360,78 @@ sap.ui.define([
                 }
             }
             return sMsg;
+        },
+
+        onValueHelpPaymentGroup: function (oEvent) {
+            var oView = this.getView();
+            var oInput = oEvent.getSource();
+
+            if (!this._pPaymentGroupDialog) {
+                this._pPaymentGroupDialog = Fragment.load({
+                    id: oView.getId(),
+                    name: "com/erenho/project/ext/fragment/PaymentGroupValueHelp",
+                    controller: this
+                }).then(function (oDialog) {
+                    oView.addDependent(oDialog);
+                    return oDialog;
+                }.bind(this)).catch(function (oError) {
+                    MessageBox.error("Dialog bileşeni yüklenirken sistemsel bir hata oluştu.", {
+                        title: "Hata",
+                        details: oError.message || oError
+                    });
+                }.bind(this));
+            }
+
+            this._pPaymentGroupDialog.then(function (oDialog) {
+                var oBinding = oDialog.getBinding("items");
+                if (oBinding) {
+                    oBinding.filter([]);
+                }
+                oDialog.open();
+            });
+        },
+
+        onValueHelpSearchPaymentGroup: function (oEvent) {
+            var sValue = oEvent.getParameter("value");
+            var oFilter = new Filter({
+                filters: [
+                    new Filter("Paymentgroup", FilterOperator.Contains, sValue),
+                    new Filter("Companycode", FilterOperator.Contains, sValue)
+                ],
+                and: false
+            });
+
+            var oBinding = oEvent.getSource().getBinding("items");
+
+            try {
+                oBinding.filter([oFilter]);
+            } catch (oError) {
+                MessageBox.error("Filtreleme sırasında bir hata oluştu. Lütfen tekrar deneyin.");
+            }
+        },
+
+        onValueHelpConfirmPaymentGroup: function (oEvent) {
+            var oSelectedItem = oEvent.getParameter("selectedItem");
+            var oInput = this.byId("paymentGroupInput");
+
+            if (oSelectedItem) {
+                var sTitle = oSelectedItem.getTitle();
+                oInput.setValue(sTitle);
+                oInput.fireChange({ value: sTitle });
+                sap.m.MessageToast.show("Seçim başarıyla uygulandı.");
+            }
+
+            var oBinding = oEvent.getSource().getBinding("items");
+            if (oBinding) {
+                oBinding.filter([]);
+            }
+        },
+
+        onValueHelpClosePaymentGroup: function (oEvent) {
+            var oBinding = oEvent.getSource().getBinding("items");
+            if (oBinding) {
+                oBinding.filter([]);
+            }
         }
 
     };
