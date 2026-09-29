@@ -704,9 +704,14 @@ sap.ui.define([
                 success: function (oData) {
                     oMainModel.setProperty("/BankValues", oData);
 
-                    // Order/Batch değerini backend log entity'sine iletiyoruz
-                    var sGeneratedBatch = oData.Paymentbatch;
-                    that._createUserLog(oModel, sGeneratedBatch, sUsername, "TAYIN_EDILDI");
+                    // Seçilen kalemlerin Paymentorder değerlerini logluyoruz
+                    var aUniquePaymentOrders = [...new Set(SelectedItems.map(function (item) {
+                        return item.Paymentorder;
+                    }))];
+
+                    aUniquePaymentOrders.forEach(function (sOrder) {
+                        that._createUserLog(oModel, sOrder, "", "TAYIN_EDILDI");
+                    });
 
                     sap.m.MessageBox.success("Tayin Etme işlemi başarılı.", {
                         onClose: function () {
@@ -717,7 +722,8 @@ sap.ui.define([
                     });
                 },
                 error: function (oError) {
-                    MessageBox.error("Daha önce tayin edilen kalem seçtiniz, lütfen kontrol ediniz.");
+                    var sErrorMsg = that._extractErrorMessage(oError, "Daha önce tayin edilen kalem seçtiniz veya işlem sırasında bir hata oluştu.");
+                    MessageBox.error(sErrorMsg);
                 }
             });
 
@@ -1567,6 +1573,45 @@ sap.ui.define([
             if (oBinding) {
                 oBinding.filter([]);
             }
+        },
+
+        _extractErrorMessage: function (oError, sDefaultMsg) {
+            var sMsg = sDefaultMsg || "İşlem sırasında bir hata oluştu.";
+            if (!oError) {
+                return sMsg;
+            }
+            try {
+                if (oError.responseText) {
+                    var oParsed = JSON.parse(oError.responseText);
+                    if (oParsed.error) {
+                        if (oParsed.error.message && oParsed.error.message.value) {
+                            sMsg = oParsed.error.message.value;
+                        } else if (typeof oParsed.error.message === "string") {
+                            sMsg = oParsed.error.message;
+                        }
+                        if (oParsed.error.innererror && oParsed.error.innererror.errordetails && oParsed.error.innererror.errordetails.length > 0) {
+                            var aDetails = oParsed.error.innererror.errordetails
+                                .filter(function (d) { return d.message && d.message !== sMsg; })
+                                .map(function (d) { return d.message; });
+                            if (aDetails.length > 0) {
+                                sMsg += "\n" + aDetails.join("\n");
+                            }
+                        }
+                    }
+                } else if (oError.message) {
+                    sMsg = oError.message;
+                }
+            } catch (e) {
+                if (typeof oError.responseText === "string" && oError.responseText.indexOf("<message") !== -1) {
+                    var match = oError.responseText.match(/<message[^>]*>([\s\S]*?)<\/message>/i);
+                    if (match && match[1]) {
+                        sMsg = match[1];
+                    }
+                } else if (oError.message) {
+                    sMsg = oError.message;
+                }
+            }
+            return sMsg;
         }
 
     };
