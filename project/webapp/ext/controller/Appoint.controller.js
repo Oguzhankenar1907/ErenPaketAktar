@@ -246,10 +246,10 @@ sap.ui.define([
                 success: function (oData) {
                     var sData = oData.results;
                     that.oMainModel.setProperty("/I_HouseBankAccountStdVH", sData);
-                    this.hideBusyIndicator();
+                    BusyIndicator.hide();
                 }.bind(that),
                 error: function (oError) {
-                    this.hideBusyIndicator();
+                    BusyIndicator.hide();
                     MessageBox.error("Hata: " + oError.message);
                 }
             });
