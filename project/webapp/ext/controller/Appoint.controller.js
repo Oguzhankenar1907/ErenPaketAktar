@@ -546,7 +546,7 @@ sap.ui.define([
                         },
                         error: function (oError) {
                             sap.ui.core.BusyIndicator.hide();
-                            var sErrorMsg = that._extractErrorMessage(oError, "Daha önce tayin edilen kalem seçtiniz veya sunucu hatası oluştu, lütfen kontrol ediniz.");
+                            var sErrorMsg = that._extractErrorMessage(oError, "Daha önce tayin edilen kalem seçtiniz, lütfen kontrol ediniz.");
                             sap.m.MessageBox.error(sErrorMsg);
                         }
                     });
